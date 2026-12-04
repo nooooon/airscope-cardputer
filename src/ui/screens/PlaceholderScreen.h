@@ -11,7 +11,7 @@ class PlaceholderScreen : public Screen {
   PlaceholderScreen(const char* name, const char* phase) : name_(name), phase_(phase) {}
 
   const char* name() const override { return name_; }
-  void draw(M5Canvas& canvas, int top) override;
+  void draw(M5Canvas& canvas, int top, const Snapshot& data) override;
 
  private:
   const char* name_;

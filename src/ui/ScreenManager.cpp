@@ -2,6 +2,9 @@
 
 #include <M5Cardputer.h>
 
+#include "ui/screens/ApListScreen.h"
+#include "ui/screens/OverlapScreen.h"
+#include "ui/screens/OverviewScreen.h"
 #include "ui/screens/PlaceholderScreen.h"
 #include "ui/theme.h"
 
@@ -9,20 +12,24 @@ namespace airscope {
 
 namespace {
 
-// 数字キー 1〜7 に対応する画面（静的確保）
-PlaceholderScreen gScreens[kNumberKeyScreenCount] = {
-    {"概要", "P1で実装予定"},
-    {"重なり", "P1で実装予定"},
-    {"AP一覧", "P1で実装予定"},
-    {"トラフィック", "P2で実装予定"},
-    {"解析", "P2で実装予定"},
-    {"レポート", "P3で実装予定"},
-    {"ウォーターフォール", "P3で実装予定"},
+// 画面の実体（静的確保）
+OverviewScreen gOverview;
+OverlapScreen gOverlap;
+ApListScreen gApList;
+PlaceholderScreen gTraffic{"トラフィック", "P2で実装予定"};
+PlaceholderScreen gAnalysis{"解析", "P2で実装予定"};
+PlaceholderScreen gReport{"レポート", "P3で実装予定"};
+PlaceholderScreen gWaterfall{"ウォーターフォール", "P3で実装予定"};
+
+// 数字キー 1〜7 に対応する画面
+Screen* const gScreens[kNumberKeyScreenCount] = {
+    &gOverview, &gOverlap, &gApList, &gTraffic, &gAnalysis, &gReport, &gWaterfall,
 };
 
 }  // namespace
 
-ScreenManager::ScreenManager(M5GFX& display) : display_(display), canvas_(&display) {}
+ScreenManager::ScreenManager(M5GFX& display, DataStore& store, ICollector& collector)
+    : display_(display), store_(store), collector_(collector), canvas_(&display) {}
 
 bool ScreenManager::begin() {
   canvas_.setColorDepth(16);
@@ -31,7 +38,7 @@ bool ScreenManager::begin() {
     return false;
   }
   pollBattery();
-  gScreens[current_].onEnter();
+  gScreens[current_]->onEnter();
   return true;
 }
 
@@ -62,12 +69,14 @@ void ScreenManager::dispatch(const KeyEvent& ev) {
     case KeyAction::SwitchScreen:
       switchTo(ev.screenIndex);
       return;
-    case KeyAction::TogglePause:
-      paused_ = !paused_;
-      Serial.printf("[UI] 計測を%s\n", paused_ ? "一時停止" : "再開");
+    case KeyAction::TogglePause: {
+      const bool paused = !collector_.isPaused();
+      collector_.setPaused(paused);
+      Serial.printf("[UI] 計測を%s\n", paused ? "一時停止" : "再開");
       return;
+    }
     default:
-      gScreens[current_].onKey(ev.action);
+      gScreens[current_]->onKey(ev.action);
       return;
   }
 }
@@ -77,7 +86,7 @@ void ScreenManager::switchTo(uint8_t index) {
     return;
   }
   current_ = index;
-  gScreens[current_].onEnter();
+  gScreens[current_]->onEnter();
   Serial.printf("[UI] 画面 %u に切り替え\n", static_cast<unsigned>(current_ + 1));
 }
 
@@ -97,7 +106,7 @@ void ScreenManager::drawStatusBar() {
   canvas_.drawNumber(current_ + 1, 3, h / 2);
   canvas_.setFont(theme::fontJaSmall());
   canvas_.setTextColor(theme::kText);
-  canvas_.drawString(gScreens[current_].name(), 12, h / 2);
+  canvas_.drawString(gScreens[current_]->name(), 12, h / 2);
 
   // 右：計測状態と電池残量（等幅）
   char right[16];
@@ -111,8 +120,9 @@ void ScreenManager::drawStatusBar() {
   canvas_.setTextColor(theme::kText);
   canvas_.drawString(right, theme::kScreenWidth - 3, h / 2);
 
-  const char* state = paused_ ? "PAUSE" : "RUN";
-  canvas_.setTextColor(paused_ ? theme::kBusy : theme::kFree);
+  const bool paused = collector_.isPaused();
+  const char* state = paused ? "PAUSE" : "SCAN";
+  canvas_.setTextColor(paused ? theme::kBusy : theme::kFree);
   canvas_.drawString(state, theme::kScreenWidth - 3 - 6 * 4 - 6, h / 2);
 }
 
@@ -120,9 +130,10 @@ void ScreenManager::drawFrame() {
   if (millis() - lastBatteryPollMs_ >= theme::kBatteryPollMs) {
     pollBattery();
   }
+  store_.snapshot(snapshot_);
   canvas_.fillScreen(theme::kBackground);
   drawStatusBar();
-  gScreens[current_].draw(canvas_, theme::kStatusBarHeight);
+  gScreens[current_]->draw(canvas_, theme::kStatusBarHeight, snapshot_);
   canvas_.pushSprite(&display_, 0, 0);
 }
 

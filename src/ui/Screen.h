@@ -4,6 +4,7 @@
 #include <M5GFX.h>
 
 #include "core/key_map.h"
+#include "data/DataStore.h"
 
 namespace airscope {
 
@@ -20,8 +21,8 @@ class Screen {
   // 画面切り替え・一時停止以外のキー操作
   virtual void onKey(KeyAction action) { (void)action; }
 
-  // top（ステータスバーの下端）より下に描く
-  virtual void draw(M5Canvas& canvas, int top) = 0;
+  // top（ステータスバーの下端）より下に描く。データはスナップショットだけを読む。
+  virtual void draw(M5Canvas& canvas, int top, const Snapshot& data) = 0;
 };
 
 }  // namespace airscope

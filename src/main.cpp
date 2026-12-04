@@ -1,6 +1,8 @@
 // 起動とタスク生成のみを行う。
 #include <M5Cardputer.h>
 
+#include "collect/ScanCollector.h"
+#include "data/DataStore.h"
 #include "ui/ScreenManager.h"
 #include "ui/theme.h"
 
@@ -11,6 +13,10 @@ constexpr UBaseType_t kUiTaskPriority = 1;
 constexpr BaseType_t kUiCore = 1;
 
 airscope::ScreenManager* gScreenManager = nullptr;
+
+// 大きいので静的領域に置く
+airscope::DataStore gStore;
+airscope::ScanCollector gCollector;
 
 // UI タスク（Core 1）：キー入力と描画を一定周期で行う
 void uiTask(void*) {
@@ -40,7 +46,15 @@ void setup() {
   Serial.printf("[MAIN] boot (display %dx%d)\n", static_cast<int>(display.width()),
                 static_cast<int>(display.height()));
 
-  static airscope::ScreenManager screenManager(M5Cardputer.Display);
+  if (!gStore.begin()) {
+    Serial.println("[MAIN] DataStore の初期化に失敗");
+    return;
+  }
+  if (!gCollector.begin(gStore)) {
+    Serial.println("[MAIN] 収集の開始に失敗");
+  }
+
+  static airscope::ScreenManager screenManager(M5Cardputer.Display, gStore, gCollector);
   if (!screenManager.begin()) {
     Serial.println("[MAIN] 画面の初期化に失敗");
     return;

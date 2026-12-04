@@ -4,7 +4,7 @@
 
 namespace airscope {
 
-void PlaceholderScreen::draw(M5Canvas& canvas, int top) {
+void PlaceholderScreen::draw(M5Canvas& canvas, int top, const Snapshot&) {
   const int cx = theme::kScreenWidth / 2;
   const int bodyHeight = theme::kScreenHeight - top;
 

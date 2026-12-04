@@ -32,6 +32,30 @@ constexpr uint16_t kFree = rgb565(0, 200, 80);          // 空き
 constexpr uint16_t kBusy = rgb565(230, 200, 0);         // やや混雑
 constexpr uint16_t kCongested = rgb565(230, 40, 40);    // 混雑
 
+// 混雑スコア（0〜100）の色分けの閾値：〜33 は空き、〜66 はやや混雑、それ以上は混雑
+constexpr uint8_t kScoreFreeMax = 33;
+constexpr uint8_t kScoreBusyMax = 66;
+
+inline uint16_t colorForScore(uint8_t score) {
+  if (score <= kScoreFreeMax) return kFree;
+  if (score <= kScoreBusyMax) return kBusy;
+  return kCongested;
+}
+
+// 重なり表示・AP 一覧の RSSI の範囲（dBm）
+constexpr int kRssiPlotTop = -40;
+constexpr int kRssiPlotBottom = -90;
+
+// 重なり表示で AP ごとに順番に使う色
+constexpr uint16_t kApPalette[] = {
+    rgb565(80, 200, 255), rgb565(255, 140, 60), rgb565(170, 120, 255), rgb565(80, 230, 160),
+    rgb565(255, 100, 180), rgb565(230, 230, 90), rgb565(120, 160, 255), rgb565(255, 190, 150),
+};
+constexpr size_t kApPaletteSize = sizeof(kApPalette) / sizeof(kApPalette[0]);
+
+// 非公開 SSID の表示
+constexpr const char* kHiddenSsidLabel = "(非公開)";
+
 // フォント
 inline const lgfx::IFont* fontJaSmall() { return &fonts::efontJA_10; }
 inline const lgfx::IFont* fontJa() { return &fonts::efontJA_12; }

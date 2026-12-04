@@ -3,14 +3,16 @@
 
 #include <M5GFX.h>
 
+#include "collect/ICollector.h"
 #include "core/key_map.h"
+#include "data/DataStore.h"
 #include "ui/Screen.h"
 
 namespace airscope {
 
 class ScreenManager {
  public:
-  explicit ScreenManager(M5GFX& display);
+  ScreenManager(M5GFX& display, DataStore& store, ICollector& collector);
 
   // 描画用スプライトを確保する。失敗したら false。
   bool begin();
@@ -18,7 +20,7 @@ class ScreenManager {
   // キーボードを読んで操作を処理する（M5Cardputer.update() の後に呼ぶ）
   void handleInput();
 
-  // ステータスバーと現在の画面を描いて画面に転送する
+  // スナップショットを取り、ステータスバーと現在の画面を描いて画面に転送する
   void drawFrame();
 
  private:
@@ -28,9 +30,11 @@ class ScreenManager {
   void pollBattery();
 
   M5GFX& display_;
+  DataStore& store_;
+  ICollector& collector_;
   M5Canvas canvas_;
+  Snapshot snapshot_;  // UI が読むのはこのコピーだけ
   uint8_t current_ = 0;
-  bool paused_ = false;
   int32_t batteryLevel_ = -1;  // 0〜100、取得できないときは負
   uint32_t lastBatteryPollMs_ = 0;
 };
