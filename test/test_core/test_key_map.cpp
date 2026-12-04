@@ -5,9 +5,6 @@
 using airscope::KeyAction;
 using airscope::mapKey;
 
-void setUp() {}
-void tearDown() {}
-
 static void test_number_keys_switch_screens() {
   for (char c = '1'; c <= '7'; ++c) {
     auto ev = mapKey(c);
@@ -42,12 +39,10 @@ static void test_other_keys_are_none() {
   }
 }
 
-int main(int, char**) {
-  UNITY_BEGIN();
+void runKeyMapTests() {
   RUN_TEST(test_number_keys_switch_screens);
   RUN_TEST(test_unassigned_number_keys);
   RUN_TEST(test_cursor_keys);
   RUN_TEST(test_back_and_pause);
   RUN_TEST(test_other_keys_are_none);
-  return UNITY_END();
 }
