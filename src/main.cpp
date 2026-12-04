@@ -30,9 +30,15 @@ void setup() {
   auto cfg = M5.config();
   M5Cardputer.begin(cfg, true);
   Serial.begin(115200);
-  M5Cardputer.Display.setRotation(1);
-  M5Cardputer.Display.fillScreen(airscope::theme::kBackground);
-  Serial.println("[MAIN] boot");
+  auto& display = M5Cardputer.Display;
+  // M5GFX 0.3 以降は起動時点で横向き（240×135）になっている。
+  // 古い版は縦向きで始まるので、そのときだけ横向きに回す。
+  if (display.width() < display.height()) {
+    display.setRotation(1);
+  }
+  display.fillScreen(airscope::theme::kBackground);
+  Serial.printf("[MAIN] boot (display %dx%d)\n", static_cast<int>(display.width()),
+                static_cast<int>(display.height()));
 
   static airscope::ScreenManager screenManager(M5Cardputer.Display);
   if (!screenManager.begin()) {
