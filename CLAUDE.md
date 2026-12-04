@@ -46,6 +46,7 @@ pio device monitor -b 115200    # シリアルモニタ
 pio test -e native              # PC上の単体テスト（core/ のロジック）
 ```
 
+- `pio` が PATH に無い場合は `~/.platformio/penv/bin/pio`（VS Code の PlatformIO 拡張が入れたもの）を使う。
 - 変更したら、少なくとも `pio run` と `pio test -e native` が通る状態でユーザーに返す。
 - `upload` と実機確認はユーザーが行う前提。実機でしか分からないことを推測で「直った」と言わない。確認してほしい項目をチェックリストで渡す。
 
