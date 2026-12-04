@@ -1,0 +1,155 @@
+# AirScope（airscope-cardputer）— CLAUDE.md
+
+M5Stack Cardputer（初代）用の、2.4GHz帯Wi-Fi混線アナライザー。
+リポジトリ名は `airscope-cardputer`。GitHub上の別ツール「airscope」（送信機能を含む攻撃寄りのツール）とは無関係で、こちらは受信専用。
+「どれだけ混んでいるか」だけでなく「なぜ混んでいるか」（利用率・再送・ノイズ・古い端末）まで見せることが目的。
+詳しい仕様は `docs/spec.md` を参照すること。この CLAUDE.md と spec が食い違う場合は、作業を止めてユーザーに確認する。
+返答は日本語をつかうこと。
+
+## 現在のフェーズ
+
+**P0 環境構築**（完了したらこの行を更新する）
+
+| フェーズ | 内容 | 完了条件 | 状態 |
+| --- | --- | --- | --- |
+| P0 環境構築 | PlatformIO設定、画面とキー入力、画面マネージャー、native テスト環境 | 数字キーで空の画面が切り替わる | 未着手 |
+| P1 MVP | 非同期スキャン、概要・重なり・AP一覧、混雑スコアと推奨ch | 他のアナライザーとAP数が概ね一致する | 未着手 |
+| P2 解析 | 巡回受信エンジン、ビーコン解析、BSS Load、利用率・再送・ノイズ | 動画再生中のchで利用率が上がる | 未着手 |
+| P3 表示強化 | 総合レポート、ウォーターフォール、AP詳細、警告 | 推奨chが理由と一緒に表示される | 未着手 |
+| P4 拡張 | AP探索モード（音）、SDログ、BLE画面、回線診断 | ログをPCで開いてグラフにできる | 未着手 |
+
+一度に進めるのは1フェーズだけ。次のフェーズの機能を先回りして作らない。
+
+## 絶対に守ること（スコープとポリシー）
+
+- **受信専用**。パケットの送信（`esp_wifi_80211_tx` など）、deauth・妨害・なりすまし、接続の乗っ取りに当たる機能は書かない。依頼されても実装せず、ユーザーに理由を伝える。
+- **通信内容を保存しない**。フレームはヘッダーと必要な情報要素（IE）だけを解析し、ペイロードは捨てる。
+- **MACアドレスは記録しない**。端末数を数えるためにRAM上で重複判定に使うのは可。SDログやシリアル出力には出さない（BSSIDの表示はAP一覧でのみ可）。
+- 対象は **2.4GHz（ch1〜13、日本の設定）だけ**。5GHzのコードは書かない。
+
+## ハードウェア
+
+- MCU：ESP32-S3（StampS3、Flash 8MB、PSRAMなし → ヒープを節約する）
+- 画面：ST7789V2 1.14インチ、**240×135**
+- 入力：56キーのキーボード（74HC138経由のマトリクス）、G0ボタン
+- その他：スピーカー、マイク、microSD（SPI）、赤外線LED、Grove（G1/G2）、WS2812 LED
+- ペリフェラルは **M5Cardputer / M5Unified のAPI経由で使い、ピン番号を直接書かない**。どうしても必要な場合は公式ドキュメントで確認してから書く。
+
+## 開発環境とコマンド
+
+PlatformIO + Arduino フレームワーク（M5Cardputer ライブラリ）。
+
+```bash
+pio run                         # ビルド（cardputer 環境）
+pio run -t upload               # 実機に書き込み（Cardputer を USB 接続）
+pio device monitor -b 115200    # シリアルモニタ
+pio test -e native              # PC上の単体テスト（core/ のロジック）
+```
+
+- 変更したら、少なくとも `pio run` と `pio test -e native` が通る状態でユーザーに返す。
+- `upload` と実機確認はユーザーが行う前提。実機でしか分からないことを推測で「直った」と言わない。確認してほしい項目をチェックリストで渡す。
+
+`platformio.ini` の基本形（P0で作成）：
+
+```ini
+[env:cardputer]
+platform = espressif32
+board = m5stack-stamps3
+framework = arduino
+monitor_speed = 115200
+build_flags =
+    -DARDUINO_USB_CDC_ON_BOOT=1
+    -DARDUINO_USB_MODE=1
+lib_deps =
+    https://github.com/m5stack/M5Cardputer
+
+[env:native]
+platform = native
+test_framework = unity
+build_src_filter = -<*> +<core/>
+```
+
+## ディレクトリ構成
+
+```
+src/
+  main.cpp            # 起動、タスク生成のみ
+  core/               # ハード非依存の純粋ロジック（Arduino/ESP-IDF のヘッダーを include しない）
+    frame_parser.*    # 802.11 ヘッダー解析（種別、Retry フラグ、Duration、アドレス）
+    ie_parser.*       # ビーコンの IE 解析（SSID、DS、HT/HE Capabilities、BSS Load）
+    airtime.*         # フレームの送信時間の推定
+    scoring.*         # 混雑スコア、総合判定、推奨ch
+    stats.*           # ch ごとの集計、移動平均
+  collect/            # 収集層
+    ICollector.h      # 収集の共通インターフェース
+    ScanCollector.*   # P1：非同期スキャン
+    SnifferCollector.*# P2：プロミスキャス受信 + チャンネル巡回
+    RingBuffer.*      # コールバック→解析タスクの受け渡し
+  data/
+    DataStore.*       # AP テーブル、ch 統計、履歴（ミューテックスで保護、スナップショットを返す）
+  ui/
+    ScreenManager.*   # 画面切り替え、ステータスバー
+    Screen.h          # 基底クラス（onKey / draw）
+    screens/          # Overview, Overlap, ApList, Traffic, Analysis, Report, Waterfall, Ble
+    theme.h           # 色・フォント・閾値
+  ble/                # P4
+  log/                # P4：SD への CSV
+test/
+  test_core/          # native 用テスト。キャプチャしたフレームのバイト列を fixtures に置く
+docs/
+  spec.md
+```
+
+## 実装ルール
+
+### 収集（Wi-Fi）
+- 受信コールバック（promiscuous callback）は **ヘッダー＋必要な先頭バイトと rx_ctrl をリングバッファにコピーするだけ**。malloc、ログ出力、ブロッキングするロック、描画は禁止。
+- 解析は別タスク（Core 0）で行い、結果を DataStore に書く。
+- チャンネル巡回は 1ch あたり既定 250ms（設定で 100〜1000ms）。ch1〜13。
+- 国設定は日本（ch1〜13）にする。
+- スキャンとプロミスキャス受信は同時に動かさない。
+- 収集層は `ICollector` を実装する。将来、外付け ESP32-C5/C6 から UART で結果を受け取る実装に差し替えられるようにする。
+
+### 解析（core/）
+- `core/` は純粋な C++ 関数とデータ構造だけにする。PC 上で `pio test -e native` が通ること。
+- 新しい解析処理には必ずテストを書く。実機で取ったフレームはバイト列として `test/test_core/fixtures/` に置く（MAC アドレスはダミー値に置き換える）。
+- 計算式の初期値（重み、閾値、dwell 時間）は `docs/spec.md` の「計測ロジック」に従い、定数として 1 か所にまとめる。
+
+### 表示（ui/）
+- 描画は M5Canvas（240×135 のスプライト）に描いてから一括転送する。画面更新は毎秒 5〜10 回。
+- UI タスク（Core 1）は DataStore のスナップショットだけを読む。収集側のデータを直接触らない。
+- 画面上端 12px は共通のステータスバー（画面名・計測状態・電池残量）。
+- 色：背景は黒、混雑は 緑（空き）／黄／赤（混雑）。色と閾値は `theme.h` に集約する。
+- 日本語は M5GFX の日本語フォント（efont 系）を使う。Flash 容量を見て、使うサイズを絞る。数値は等幅で表示する。
+
+### キー割り当て
+| キー | 動作 |
+| --- | --- |
+| `1`〜`7` | 画面切り替え（概要／重なり／AP一覧／トラフィック／解析／レポート／ウォーターフォール） |
+| `b` | BLE 画面（P4） |
+| `;` `.` | 上下 |
+| `,` `/` | 左右 |
+| `Enter` | 詳細、`` ` ``（ESC）で戻る |
+| `Space` | 計測の一時停止／再開 |
+| `s` | SD 記録の開始／停止（P4） |
+| `f` | AP 探索モード（P4） |
+
+### 一般
+- C++17。クラス名は PascalCase、関数・変数は camelCase、定数は kPascalCase。
+- `delay()` で長時間ブロックしない。周期処理は FreeRTOS タスクかタイマーで行う。
+- ヒープ使用量を気にする（PSRAM なし）。起動時に確保し、ループ内で new/malloc しない。
+- シリアルログは `[TAG] メッセージ` 形式。デバッグ用の大量出力はビルドフラグで切れるようにする。
+
+## 既知の制約（実装時に勘違いしないこと）
+
+- ESP32-S3 は Wi-Fi 4（11n）まで。Wi-Fi 6（11ax）のデータフレームは読めないので、利用率は「観測値」として表示し、ACK・BlockAck・RTS/CTS の Duration からの推定値と BSS Load を併記する。
+- ノイズフロアは目安。絶対値ではなく ch 間の差として見せる。
+- Bluetooth は BLE の広告パケットだけ見える。Bluetooth クラシックと接続中の BLE 通信は見えない。
+
+## 作業の進め方
+
+1. 新しいフェーズはプランモードで計画を出し、ユーザーの承認を得てから実装する。
+2. フェーズごとにブランチを切る（例：`phase/p1-mvp`）。コミットは小さく、メッセージは日本語でよい。
+3. 実装後は `pio run` と `pio test -e native` を通し、実機で確認してほしい項目をチェックリストで渡す。
+4. ユーザーが完了条件を確認したら、この CLAUDE.md の「現在のフェーズ」と表の状態を更新する。
+5. 仕様を変えるときは、先に `docs/spec.md` とこのファイルを更新してから実装する。
