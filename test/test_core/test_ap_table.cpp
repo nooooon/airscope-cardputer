@@ -54,6 +54,56 @@ static void test_merge_full_table_replaces_weakest() {
   TEST_ASSERT_EQUAL_UINT8(201, gTable.aps[10].bssid[5]);
 }
 
+static void test_full_table_prefers_replacing_stale_aps() {
+  gTable = ApTable{};
+  for (size_t i = 0; i < params::kMaxAps; ++i) {
+    ApInfo ap = makeAp(static_cast<uint8_t>(i), 1, -40);
+    mergeScan(gTable, &ap, 1, 1);
+  }
+  // スキャン 2 では AP5 だけが見えない（ほかは見えている）
+  for (size_t i = 0; i < params::kMaxAps; ++i) {
+    if (i == 5) continue;
+    ApInfo ap = makeAp(static_cast<uint8_t>(i), 1, -40);
+    mergeScan(gTable, &ap, 1, 2);
+  }
+  // 新しい AP は弱くても、今回見えていない AP5 と入れ替わる
+  ApInfo fresh = makeAp(200, 6, -90);
+  mergeScan(gTable, &fresh, 1, 2);
+  TEST_ASSERT_EQUAL_UINT8(params::kMaxAps, gTable.count);
+  bool found5 = false;
+  bool found200 = false;
+  for (uint8_t i = 0; i < gTable.count; ++i) {
+    if (gTable.aps[i].bssid[5] == 5) found5 = true;
+    if (gTable.aps[i].bssid[5] == 200) found200 = true;
+  }
+  TEST_ASSERT_FALSE(found5);
+  TEST_ASSERT_TRUE(found200);
+}
+
+static void test_expired_aps_are_removed_before_merge() {
+  gTable = ApTable{};
+  for (size_t i = 0; i < params::kMaxAps; ++i) {
+    ApInfo ap = makeAp(static_cast<uint8_t>(i), 1, -40);
+    mergeScan(gTable, &ap, 1, 1);
+  }
+  // 1 回目の後、3 回見えなかった → スキャン 4 の統合前に全部消え、新しい AP が入る
+  ApInfo fresh = makeAp(200, 6, -90);
+  mergeScan(gTable, &fresh, 1, 4);
+  TEST_ASSERT_EQUAL_UINT8(1, gTable.count);
+  TEST_ASSERT_EQUAL_UINT8(200, gTable.aps[0].bssid[5]);
+}
+
+static void test_empty_scans_expire_everything() {
+  gTable = ApTable{};
+  ApInfo a[] = {makeAp(1, 1, -60), makeAp(2, 6, -70)};
+  mergeScan(gTable, a, 2, 1);
+  mergeScan(gTable, nullptr, 0, 2);
+  mergeScan(gTable, nullptr, 0, 3);
+  TEST_ASSERT_EQUAL_UINT8(2, gTable.count);
+  mergeScan(gTable, nullptr, 0, 4);
+  TEST_ASSERT_EQUAL_UINT8(0, gTable.count);
+}
+
 static void test_sort_by_rssi_and_channel() {
   gTable = ApTable{};
   ApInfo scan[] = {makeAp(1, 11, -70), makeAp(2, 1, -50), makeAp(3, 6, -50), makeAp(4, 1, -80)};
@@ -79,5 +129,8 @@ void runApTableTests() {
   RUN_TEST(test_merge_adds_and_updates);
   RUN_TEST(test_merge_expires_after_missed_scans);
   RUN_TEST(test_merge_full_table_replaces_weakest);
+  RUN_TEST(test_full_table_prefers_replacing_stale_aps);
+  RUN_TEST(test_expired_aps_are_removed_before_merge);
+  RUN_TEST(test_empty_scans_expire_everything);
   RUN_TEST(test_sort_by_rssi_and_channel);
 }

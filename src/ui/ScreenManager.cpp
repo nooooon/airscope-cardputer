@@ -43,22 +43,27 @@ bool ScreenManager::begin() {
 }
 
 void ScreenManager::handleInput() {
+  // 押されているキーの集合を作り、前回から新しく押されたキーだけを処理する。
+  // （ライブラリの isChange() は押されているキーの数しか見ないので使わない）
   auto& kb = M5Cardputer.Keyboard;
-  if (!kb.isChange() || !kb.isPressed()) {
+  KeyMask current = 0;
+  for (const auto& pos : kb.keyList()) {
+    current |= keyBit(pos.y, pos.x);
+  }
+  const KeyMask pressed = newlyPressed(previousKeys_, current);
+  previousKeys_ = current;
+  if (pressed == 0) {
     return;
   }
-  const auto& state = kb.keysState();
 
-  // Fn と組み合わせたキー（Fn+; などの矢印、Fn+` の ESC）
-  if (state.up) dispatch({KeyAction::Up, 0});
-  if (state.down) dispatch({KeyAction::Down, 0});
-  if (state.left) dispatch({KeyAction::Left, 0});
-  if (state.right) dispatch({KeyAction::Right, 0});
-  if (state.esc) dispatch({KeyAction::Back, 0});
-  if (state.enter) dispatch({KeyAction::Enter, 0});
-
-  for (char c : state.word) {
-    dispatch(mapKey(c));
+  const bool fnHeld = kb.keysState().fn;
+  for (int row = 0; row < kKeyRows; ++row) {
+    for (int col = 0; col < kKeyColumns; ++col) {
+      if ((pressed & keyBit(row, col)) == 0) continue;
+      const KeyValue_t value = kb.getKeyValue(Point2D_t{col, row});
+      dispatch(mapKeyPress(static_cast<uint8_t>(value.value_first),
+                           static_cast<uint8_t>(value.value_third), fnHeld));
+    }
   }
 }
 
@@ -120,9 +125,16 @@ void ScreenManager::drawStatusBar() {
   canvas_.setTextColor(theme::kText);
   canvas_.drawString(right, theme::kScreenWidth - 3, h / 2);
 
-  const bool paused = collector_.isPaused();
-  const char* state = paused ? "PAUSE" : "SCAN";
-  canvas_.setTextColor(paused ? theme::kBusy : theme::kFree);
+  const char* state = "SCAN";
+  uint16_t stateColor = theme::kFree;
+  if (!collector_.isReady()) {
+    state = "ERR";
+    stateColor = theme::kCongested;
+  } else if (collector_.isPaused()) {
+    state = "PAUSE";
+    stateColor = theme::kBusy;
+  }
+  canvas_.setTextColor(stateColor);
   canvas_.drawString(state, theme::kScreenWidth - 3 - 6 * 4 - 6, h / 2);
 }
 

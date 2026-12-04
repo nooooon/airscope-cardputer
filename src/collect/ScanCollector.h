@@ -20,6 +20,7 @@ class ScanCollector : public ICollector {
   bool begin(DataStore& store) override;
   void setPaused(bool paused) override { paused_.store(paused); }
   bool isPaused() const override { return paused_.load(); }
+  bool isReady() const override { return ready_.load(); }
 
  private:
   static void taskEntry(void* arg);
@@ -31,6 +32,9 @@ class ScanCollector : public ICollector {
   DataStore* store_ = nullptr;
   TaskHandle_t task_ = nullptr;
   std::atomic<bool> paused_{false};
+  std::atomic<bool> ready_{false};
+  // スキャン完了イベントの結果（0 が成功）。イベントハンドラが書き、収集タスクが読む
+  std::atomic<uint32_t> lastScanStatus_{0};
   uint32_t scanIndex_ = 0;
 
   // 起動時に確保しておく作業領域

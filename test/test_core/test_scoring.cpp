@@ -65,6 +65,35 @@ static void test_40mhz_adds_secondary() {
   TEST_ASSERT_EQUAL(0, secondaryChannel(6, SecondChannel::None));
 }
 
+static void test_40mhz_below_and_out_of_range_secondary() {
+  // ch13 Below：secondary は ch9
+  ApInfo below[] = {makeAp(1, 13, -80, SecondChannel::Below)};
+  setAps(below, 1);
+  ChannelScores s;
+  computeChannelScores(gTable, s);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 10.0f, s.raw[9 - 1]);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 10.0f, s.raw[11 - 1]);  // 13 から 2（0.5）＋ 9 から 2（0.5）
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 2.5f, s.raw[6 - 1]);
+
+  // ch11 Above：secondary は ch15（範囲外）。範囲内の ch には裾だけ加わる
+  ApInfo above[] = {makeAp(2, 11, -80, SecondChannel::Above)};
+  setAps(above, 1);
+  computeChannelScores(gTable, s);
+  TEST_ASSERT_EQUAL(15, secondaryChannel(11, SecondChannel::Above));
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 10.0f + 0.0f, s.raw[11 - 1]);  // 15 から 4（0）
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 5.0f + 5.0f, s.raw[13 - 1]);  // 11 から 2（0.5→5）＋ 15 から 2（0.5→5）
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 7.5f + 2.5f, s.raw[12 - 1]);  // 11 から 1 ＋ 15 から 3
+  TEST_ASSERT_EQUAL_UINT8(1, s.recommended);
+
+  // ch1 Below：secondary は -3（範囲外）
+  ApInfo low[] = {makeAp(3, 1, -80, SecondChannel::Below)};
+  setAps(low, 1);
+  computeChannelScores(gTable, s);
+  TEST_ASSERT_EQUAL(-3, secondaryChannel(1, SecondChannel::Below));
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 10.0f, s.raw[1 - 1]);  // -3 から 4（0）
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 0.0f, s.raw[5 - 1]);
+}
+
 static void test_recommends_quietest_channel() {
   // ch1, ch6, ch11 の 1/6/11 配置。ch11 だけ弱い → ch13 が最も空く
   ApInfo aps[] = {makeAp(1, 1, -40), makeAp(2, 6, -40), makeAp(3, 11, -85)};
@@ -97,6 +126,7 @@ void runScoringTests() {
   RUN_TEST(test_rssi_to_linear);
   RUN_TEST(test_single_ap_spreads_by_weight);
   RUN_TEST(test_40mhz_adds_secondary);
+  RUN_TEST(test_40mhz_below_and_out_of_range_secondary);
   RUN_TEST(test_recommends_quietest_channel);
   RUN_TEST(test_no_aps);
   RUN_TEST(test_out_of_range_channel_ignored);

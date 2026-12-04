@@ -13,7 +13,6 @@ const char* securityLabel(Security security) {
     case Security::Wpa2Wpa3: return "W2/3";
     case Security::Enterprise: return "ENT";
     case Security::Wapi: return "WAPI";
-    case Security::Owe: return "OWE";
     case Security::Unknown: break;
   }
   return "?";

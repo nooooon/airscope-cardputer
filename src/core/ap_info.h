@@ -20,7 +20,6 @@ enum class Security : uint8_t {
   Wpa2Wpa3,
   Enterprise,
   Wapi,
-  Owe,
   Unknown,
 };
 

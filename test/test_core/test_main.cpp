@@ -6,6 +6,7 @@ void runScoringTests();
 void runApTableTests();
 void runOverlapTests();
 void runApInfoTests();
+void runUtf8Tests();
 
 void setUp() {}
 void tearDown() {}
@@ -17,5 +18,6 @@ int main(int, char**) {
   runApTableTests();
   runScoringTests();
   runOverlapTests();
+  runUtf8Tests();
   return UNITY_END();
 }

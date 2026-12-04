@@ -14,6 +14,9 @@ class ICollector {
   // 初期化して収集タスクを起動する。失敗したら false。
   virtual bool begin(DataStore& store) = 0;
 
+  // 初期化に成功して収集が動いているか（失敗したら UI に ERR を出す）
+  virtual bool isReady() const = 0;
+
   // 計測の一時停止／再開
   virtual void setPaused(bool paused) = 0;
   virtual bool isPaused() const = 0;

@@ -16,14 +16,25 @@ int findByBssid(const ApTable& table, const uint8_t* bssid) {
   return -1;
 }
 
-int findWeakest(const ApTable& table) {
+// 表が満杯のときに入れ替える AP を選ぶ。
+// 今回のスキャンで見えていない AP があれば、最も長く見えていないもの（同じなら弱いもの）。
+// 全部が今回見えているなら、最も弱いもの。
+int findReplaceable(const ApTable& table, uint32_t scanIndex) {
+  int stale = -1;
   int weakest = -1;
   for (int i = 0; i < table.count; ++i) {
-    if (weakest < 0 || table.aps[i].rssi < table.aps[weakest].rssi) {
+    const ApInfo& ap = table.aps[i];
+    if (ap.lastSeenScan != scanIndex) {
+      if (stale < 0 || ap.lastSeenScan < table.aps[stale].lastSeenScan ||
+          (ap.lastSeenScan == table.aps[stale].lastSeenScan && ap.rssi < table.aps[stale].rssi)) {
+        stale = i;
+      }
+    }
+    if (weakest < 0 || ap.rssi < table.aps[weakest].rssi) {
       weakest = i;
     }
   }
-  return weakest;
+  return stale >= 0 ? stale : weakest;
 }
 
 void removeExpired(ApTable& table, uint32_t scanIndex) {
@@ -43,6 +54,9 @@ void removeExpired(ApTable& table, uint32_t scanIndex) {
 }  // namespace
 
 void mergeScan(ApTable& table, const ApInfo* scan, size_t scanCount, uint32_t scanIndex) {
+  // 先に期限切れの AP を消して、今回見えた AP の枠を空ける
+  removeExpired(table, scanIndex);
+
   for (size_t i = 0; i < scanCount; ++i) {
     ApInfo entry = scan[i];
     entry.lastSeenScan = scanIndex;
@@ -53,13 +67,14 @@ void mergeScan(ApTable& table, const ApInfo* scan, size_t scanCount, uint32_t sc
     } else if (table.count < params::kMaxAps) {
       table.aps[table.count++] = entry;
     } else {
-      const int weakest = findWeakest(table);
-      if (weakest >= 0 && entry.rssi > table.aps[weakest].rssi) {
-        table.aps[weakest] = entry;
+      const int target = findReplaceable(table, scanIndex);
+      const ApInfo& victim = table.aps[target];
+      // 今回見えていない AP なら無条件に、今回見えている AP なら新しい方が強いときだけ入れ替える
+      if (victim.lastSeenScan != scanIndex || entry.rssi > victim.rssi) {
+        table.aps[target] = entry;
       }
     }
   }
-  removeExpired(table, scanIndex);
 }
 
 size_t sortIndices(const ApTable& table, SortMode mode, uint8_t* out) {

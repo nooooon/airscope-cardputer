@@ -35,6 +35,7 @@ class ScreenManager {
   M5Canvas canvas_;
   Snapshot snapshot_;  // UI が読むのはこのコピーだけ
   uint8_t current_ = 0;
+  KeyMask previousKeys_ = 0;  // 前回のフレームで押されていたキー
   int32_t batteryLevel_ = -1;  // 0〜100、取得できないときは負
   uint32_t lastBatteryPollMs_ = 0;
 };

@@ -8,10 +8,14 @@
 
 namespace airscope {
 
+// 並べ替えの結果を uint8_t のインデックスで返すため
+static_assert(params::kMaxAps <= 255, "kMaxAps は 255 以下にする");
+
 // 1 回分のスキャン結果を表に統合する。
 // - BSSID が同じ AP は更新、新しい AP は追加する
-// - 表が満杯のときは、新しい AP の方が強ければ最も弱い AP と入れ替える
-// - params::kApExpireScans 回続けて見えなかった AP は消す
+// - params::kApExpireScans 回続けて見えなかった AP は、統合の前に消す
+// - 表が満杯のときは、今回見えていない AP のうち最も長く見えていないものと入れ替える。
+//   全部が今回見えているなら、新しい AP の方が強いときだけ最も弱い AP と入れ替える
 // scanIndex は 1 から始まるスキャンの番号。
 void mergeScan(ApTable& table, const ApInfo* scan, size_t scanCount, uint32_t scanIndex);
 

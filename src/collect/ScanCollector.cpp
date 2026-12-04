@@ -72,6 +72,7 @@ bool ScanCollector::begin(DataStore& store) {
     Serial.println("[SCAN] タスクの作成に失敗");
     return false;
   }
+  ready_.store(true);
   return true;
 }
 
@@ -86,8 +87,16 @@ bool ScanCollector::initWifi() {
     Serial.printf("[SCAN] esp_wifi_init 失敗: %d\n", err);
     return false;
   }
-  esp_wifi_set_storage(WIFI_STORAGE_RAM);
-  esp_wifi_set_mode(WIFI_MODE_STA);
+  err = esp_wifi_set_storage(WIFI_STORAGE_RAM);
+  if (err != ESP_OK) {
+    Serial.printf("[SCAN] 保存先の設定に失敗: %d\n", err);
+    return false;
+  }
+  err = esp_wifi_set_mode(WIFI_MODE_STA);
+  if (err != ESP_OK) {
+    Serial.printf("[SCAN] STA モードの設定に失敗: %d\n", err);
+    return false;
+  }
 
   // 国設定：日本（ch1〜13）
   wifi_country_t country = {};
@@ -116,8 +125,10 @@ bool ScanCollector::initWifi() {
   return true;
 }
 
-void ScanCollector::onScanDone(void* arg, esp_event_base_t, int32_t, void*) {
+void ScanCollector::onScanDone(void* arg, esp_event_base_t, int32_t, void* data) {
   auto* self = static_cast<ScanCollector*>(arg);
+  const auto* done = static_cast<const wifi_event_sta_scan_done_t*>(data);
+  self->lastScanStatus_.store(done != nullptr ? done->status : 1);
   if (self->task_ != nullptr) {
     xTaskNotifyGive(self->task_);
   }
@@ -148,6 +159,12 @@ bool ScanCollector::scanOnce(uint16_t& found) {
   esp_wifi_scan_get_ap_num(&total);
   uint16_t n = params::kMaxAps;
   err = esp_wifi_scan_get_ap_records(&n, records_);  // 内部の結果はここで解放される
+  const uint32_t status = lastScanStatus_.load();
+  if (status != 0) {
+    // 失敗したスキャンの結果は使わない（AP が「見えなかった」扱いにならないように）
+    Serial.printf("[SCAN] スキャンが失敗: status=%u\n", static_cast<unsigned>(status));
+    return false;
+  }
   if (err != ESP_OK) {
     Serial.printf("[SCAN] 結果の取得に失敗: %d\n", err);
     return false;
