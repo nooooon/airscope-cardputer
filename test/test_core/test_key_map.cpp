@@ -5,9 +5,6 @@
 using airscope::KeyAction;
 using airscope::mapKey;
 
-void setUp() {}
-void tearDown() {}
-
 static void test_number_keys_switch_screens() {
   for (char c = '1'; c <= '7'; ++c) {
     auto ev = mapKey(c);
@@ -42,12 +39,57 @@ static void test_other_keys_are_none() {
   }
 }
 
-int main(int, char**) {
-  UNITY_BEGIN();
+static void test_key_bit_range() {
+  TEST_ASSERT_TRUE(airscope::keyBit(0, 0) != 0);
+  TEST_ASSERT_TRUE(airscope::keyBit(3, 13) != 0);
+  TEST_ASSERT_TRUE(airscope::keyBit(0, 1) != airscope::keyBit(1, 0));
+  TEST_ASSERT_TRUE(airscope::keyBit(4, 0) == 0);
+  TEST_ASSERT_TRUE(airscope::keyBit(0, 14) == 0);
+  TEST_ASSERT_TRUE(airscope::keyBit(-1, 0) == 0);
+}
+
+static void test_newly_pressed_only_reports_new_keys() {
+  using airscope::keyBit;
+  using airscope::newlyPressed;
+  const auto a = keyBit(0, 2);
+  const auto b = keyBit(0, 3);
+  // A を押す → A
+  TEST_ASSERT_TRUE(newlyPressed(0, a) == a);
+  // A を押したまま B を押す → B だけ
+  TEST_ASSERT_TRUE(newlyPressed(a, a | b) == b);
+  // B を離す → 何もなし（A を再送しない）
+  TEST_ASSERT_TRUE(newlyPressed(a | b, a) == 0);
+  // 1 フレームの間に A を離して B を押す → B（キーの数は同じでも落とさない）
+  TEST_ASSERT_TRUE(newlyPressed(a, b) == b);
+}
+
+static void test_map_key_press() {
+  using airscope::mapKeyPress;
+  // Fn なし：文字キーと Enter
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::SwitchScreen), static_cast<int>(mapKeyPress('3', 0x3C, false).action));
+  TEST_ASSERT_EQUAL_UINT8(2, mapKeyPress('3', 0x3C, false).screenIndex);
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::Up), static_cast<int>(mapKeyPress(';', airscope::kKeyCodeUp, false).action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::Enter), static_cast<int>(mapKeyPress(airscope::kKeyCodeEnter, 0, false).action));
+  // 特殊キー（Tab 0x2B、Backspace 0x2A、Shift 0x81、Fn 0xFF）は何もしない
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::None), static_cast<int>(mapKeyPress(0x2B, 0, false).action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::None), static_cast<int>(mapKeyPress(0x2A, 0, false).action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::None), static_cast<int>(mapKeyPress(0x81, 0, false).action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::None), static_cast<int>(mapKeyPress(0xFF, 0xFF, false).action));
+  // Fn あり：矢印と ESC。Fn+数字（F キー）は何もしない
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::Down), static_cast<int>(mapKeyPress('.', airscope::kKeyCodeDown, true).action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::Left), static_cast<int>(mapKeyPress(',', airscope::kKeyCodeLeft, true).action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::Right), static_cast<int>(mapKeyPress('/', airscope::kKeyCodeRight, true).action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::Back), static_cast<int>(mapKeyPress('`', airscope::kKeyCodeEscape, true).action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::None), static_cast<int>(mapKeyPress('1', 0x3A, true).action));
+}
+
+void runKeyMapTests() {
+  RUN_TEST(test_key_bit_range);
+  RUN_TEST(test_newly_pressed_only_reports_new_keys);
+  RUN_TEST(test_map_key_press);
   RUN_TEST(test_number_keys_switch_screens);
   RUN_TEST(test_unassigned_number_keys);
   RUN_TEST(test_cursor_keys);
   RUN_TEST(test_back_and_pause);
   RUN_TEST(test_other_keys_are_none);
-  return UNITY_END();
 }

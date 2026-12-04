@@ -21,4 +21,30 @@ KeyEvent mapKey(char c) {
   return ev;
 }
 
+KeyMask keyBit(int row, int col) {
+  if (row < 0 || row >= kKeyRows || col < 0 || col >= kKeyColumns) return 0;
+  return KeyMask{1} << (row * kKeyColumns + col);
+}
+
+KeyEvent mapKeyPress(uint8_t normal, uint8_t fnLayer, bool fnHeld) {
+  KeyEvent ev;
+  if (fnHeld) {
+    switch (fnLayer) {
+      case kKeyCodeUp: ev.action = KeyAction::Up; break;
+      case kKeyCodeDown: ev.action = KeyAction::Down; break;
+      case kKeyCodeLeft: ev.action = KeyAction::Left; break;
+      case kKeyCodeRight: ev.action = KeyAction::Right; break;
+      case kKeyCodeEscape: ev.action = KeyAction::Back; break;
+      default: break;  // Fn+数字（F1〜）などは使わない
+    }
+    return ev;
+  }
+  if (normal == kKeyCodeEnter) {
+    ev.action = KeyAction::Enter;
+    return ev;
+  }
+  // 特殊キー（Tab、Backspace、修飾キー）のコードは mapKey で None になる
+  return mapKey(static_cast<char>(normal));
+}
+
 }  // namespace airscope

@@ -1,0 +1,41 @@
+#pragma once
+// 計算式の初期値（重み・閾値・時間）を 1 か所にまとめる。
+// 値は docs/spec.md の「計測ロジック」に従う。実測しながら調整する。
+
+#include <cstddef>
+#include <cstdint>
+
+namespace airscope {
+namespace params {
+
+// 対象チャンネル（日本の 2.4GHz：ch1〜13）
+constexpr uint8_t kMinChannel = 1;
+constexpr uint8_t kMaxChannel = 13;
+constexpr size_t kChannelCount = kMaxChannel - kMinChannel + 1;
+
+// 混雑スコア：ch の差 d ごとの重なりの重み w(d)。d が 4 以上は 0。
+constexpr float kOverlapWeights[] = {1.0f, 0.75f, 0.5f, 0.25f};
+constexpr int kOverlapWeightCount = sizeof(kOverlapWeights) / sizeof(kOverlapWeights[0]);
+
+// RSSI を線形の強さに直す式 10^((RSSI + kRssiOffsetDb) / kRssiDivisor)
+constexpr float kRssiOffsetDb = 100.0f;
+constexpr float kRssiDivisor = 20.0f;
+
+// 40MHz 幅の AP のセカンダリ ch は primary から ±4ch
+constexpr int kSecondaryChannelOffset = 4;
+
+// 正規化したスコアの最大値
+constexpr uint8_t kScoreMax = 100;
+
+// AP テーブル
+constexpr size_t kMaxAps = 64;
+// この回数のスキャンで続けて見えなかった AP を表から消す
+constexpr uint32_t kApExpireScans = 3;
+
+// スキャン（パッシブ）
+constexpr uint32_t kScanPassiveMsPerChannel = 300;
+// 1 回のスキャンが終わってから次を始めるまでの間隔
+constexpr uint32_t kScanIntervalMs = 500;
+
+}  // namespace params
+}  // namespace airscope

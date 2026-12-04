@@ -27,7 +27,31 @@ struct KeyEvent {
 constexpr uint8_t kNumberKeyScreenCount = 7;
 
 // キーボードの文字 1 つを操作に変換する。
-// Enter は文字として来ないので、呼び出し側でフラグから KeyAction::Enter を作る。
 KeyEvent mapKey(char c);
+
+// --- キーが押された瞬間の検出 ---
+// キーボードは 4 行 × 14 列。押されているキーを 1 ビットずつの集合で表す。
+using KeyMask = uint64_t;
+constexpr int kKeyRows = 4;
+constexpr int kKeyColumns = 14;
+
+// row（0〜3）、col（0〜13）のキーのビット。範囲外なら 0。
+KeyMask keyBit(int row, int col);
+
+// 前回は押されておらず、今回押されているキー
+inline KeyMask newlyPressed(KeyMask previous, KeyMask current) { return current & ~previous; }
+
+// Fn を押していないときと押しているときにキーが出すコード（M5Cardputer のキー配列の値）。
+// 文字キーは ASCII、特殊キーは USB HID の値。
+constexpr uint8_t kKeyCodeEnter = 0x28;
+constexpr uint8_t kKeyCodeEscape = 0x29;
+constexpr uint8_t kKeyCodeRight = 0x4F;
+constexpr uint8_t kKeyCodeLeft = 0x50;
+constexpr uint8_t kKeyCodeDown = 0x51;
+constexpr uint8_t kKeyCodeUp = 0x52;
+
+// 新しく押された 1 つのキーを操作に変換する。
+// normal は Fn なしのコード、fnLayer は Fn ありのコード。
+KeyEvent mapKeyPress(uint8_t normal, uint8_t fnLayer, bool fnHeld);
 
 }  // namespace airscope
