@@ -1,0 +1,58 @@
+#pragma once
+// ch ごとの集計と移動平均（docs/spec.md「計測ロジック 2〜5」）。
+
+#include <cstddef>
+#include <cstdint>
+
+#include "ap_info.h"
+#include "frame_parser.h"
+#include "params.h"
+
+namespace airscope {
+
+// 1ch に 1 回滞在したあいだの集計
+struct DwellAccum {
+  uint32_t frames = 0;
+  uint32_t bytes = 0;
+  uint64_t airtimeUs = 0;      // 推定送信時間の合計
+  uint64_t reservedUs = 0;     // RTS・CTS・ACK・BlockAck の Duration の合計
+  uint32_t dataFrames = 0;
+  uint32_t dataRetries = 0;
+  int32_t noiseSum = 0;
+  uint32_t noiseCount = 0;
+  uint32_t dwellUs = 0;        // 実際の滞在時間
+};
+
+// 受信した 1 フレームを足す。header が不正（短すぎる）でも、フレーム数・バイト数・送信時間・ノイズは数える。
+void addFrame(DwellAccum& acc, const FrameHeader& header, uint32_t lengthBytes, uint32_t airtimeUs,
+              int8_t noiseFloor);
+
+// 直近 params::kAverageRounds 周の滞在の履歴（1ch 分）
+struct ChannelHistory {
+  DwellAccum rounds[params::kAverageRounds];
+  uint8_t count = 0;  // 入っている数
+  uint8_t next = 0;   // 次に書く位置
+
+  void push(const DwellAccum& acc);
+  void clear() { *this = ChannelHistory{}; }
+};
+
+// 画面に出す ch ごとの指標（履歴の合計から計算）
+struct ChannelMetrics {
+  uint8_t rounds = 0;            // 平均に使った周回数（0 ならデータなし）
+  float packetsPerSec = 0.0f;
+  float utilizationPct = 0.0f;   // 観測した送信時間 ÷ 滞在時間（100% で頭打ち）
+  float reservedPct = 0.0f;      // Duration から推定した予約時間 ÷ 滞在時間（100% で頭打ち）
+  bool hasRetry = false;         // データフレームが params::kMinRetrySamples 以上あったか
+  float retryPct = 0.0f;
+  bool hasNoise = false;
+  float noiseDbm = 0.0f;
+  int16_t bssLoadPct = -1;       // その ch の AP の BSS Load 利用率の最大値（無ければ -1）
+};
+
+ChannelMetrics computeMetrics(const ChannelHistory& history);
+
+// その ch（primary）の AP の BSS Load 利用率（%）の最大値。BSS Load を出している AP が無ければ -1。
+int16_t channelBssLoadPct(const ApTable& table, uint8_t channel);
+
+}  // namespace airscope

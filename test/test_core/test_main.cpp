@@ -7,6 +7,11 @@ void runApTableTests();
 void runOverlapTests();
 void runApInfoTests();
 void runUtf8Tests();
+void runFrameParserTests();
+void runIeParserTests();
+void runAirtimeTests();
+void runStatsTests();
+void runRingBufferTests();
 
 void setUp() {}
 void tearDown() {}
@@ -19,5 +24,10 @@ int main(int, char**) {
   runScoringTests();
   runOverlapTests();
   runUtf8Tests();
+  runFrameParserTests();
+  runIeParserTests();
+  runAirtimeTests();
+  runStatsTests();
+  runRingBufferTests();
   return UNITY_END();
 }

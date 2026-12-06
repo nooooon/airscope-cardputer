@@ -1,5 +1,5 @@
 #pragma once
-// AP の情報（スキャン結果を収集層から受け取る形）。ハード非依存。
+// AP の情報（スキャン結果やビーコン解析の結果）。ハード非依存。
 
 #include <cstdint>
 
@@ -20,6 +20,7 @@ enum class Security : uint8_t {
   Wpa2Wpa3,
   Enterprise,
   Wapi,
+  Owe,  // Enhanced Open（暗号化あり・認証なし）
   Unknown,
 };
 
@@ -33,7 +34,12 @@ struct ApInfo {
   bool phyB = false;
   bool phyG = false;
   bool phyN = false;
-  uint32_t lastSeenScan = 0;  // 最後に見えたスキャンの番号
+  bool phyAx = false;  // ビーコンの HE Capabilities から判定（スキャン結果では分からない）
+  // ビーコンの BSS Load（AP 自身が測った値）。無い AP もある
+  bool hasBssLoad = false;
+  uint8_t bssLoadUtil = 0;       // チャンネル利用率 0〜255（255 が 100%）
+  uint16_t bssLoadStations = 0;  // 接続台数
+  uint32_t lastSeenScan = 0;  // 最後に見えたスキャンの番号（巡回受信では周回の番号）
 };
 
 struct ApTable {
@@ -44,7 +50,7 @@ struct ApTable {
 // 暗号化方式の短いラベル（例："WPA2"）
 const char* securityLabel(Security security);
 
-// 対応する最も新しい規格のラベル（"n" / "g" / "b"、不明なら "-"）
+// 対応する最も新しい規格のラベル（"ax" / "n" / "g" / "b"、不明なら "-"）
 const char* standardLabel(const ApInfo& ap);
 
 }  // namespace airscope

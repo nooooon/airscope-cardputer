@@ -37,5 +37,26 @@ constexpr uint32_t kScanPassiveMsPerChannel = 300;
 // 1 回のスキャンが終わってから次を始めるまでの間隔
 constexpr uint32_t kScanIntervalMs = 500;
 
+// --- 巡回受信（P2） ---
+// 1ch あたりの滞在時間（ms）。既定値と、トラフィック画面で切り替えられる値
+constexpr uint32_t kDwellDefaultMs = 250;
+constexpr uint32_t kDwellOptionsMs[] = {100, 250, 500, 1000};
+constexpr size_t kDwellOptionCount = sizeof(kDwellOptionsMs) / sizeof(kDwellOptionsMs[0]);
+
+// 表示する指標は直近この周回数の移動平均
+constexpr size_t kAverageRounds = 5;
+
+// 再送率を出すのに必要な最少データフレーム数（足りなければ「--」）
+constexpr uint32_t kMinRetrySamples = 20;
+
+// 送信時間の推定に使うプリアンブル（µs）
+constexpr uint32_t kPreamble11bLongUs = 192;
+constexpr uint32_t kPreamble11bShortUs = 96;
+constexpr uint32_t kPreambleOfdmUs = 20;  // 11g / 11n
+
+// 受信コールバックでリングバッファにコピーするフレーム先頭の長さ（バイト）
+constexpr size_t kBeaconCopyBytes = 384;  // IE を読むため長め
+constexpr size_t kFrameCopyBytes = 40;    // ヘッダーだけ
+
 }  // namespace params
 }  // namespace airscope
