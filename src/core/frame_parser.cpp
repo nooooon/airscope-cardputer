@@ -9,9 +9,11 @@ constexpr size_t kControlWithAddr2 = 16;  // + addr2
 constexpr size_t kMgmtHeader = 24;        // FC + Duration + addr1〜3 + Sequence
 constexpr size_t kDataAddr4 = 6;
 constexpr size_t kQosControl = 2;
+constexpr size_t kHtControl = 4;
 constexpr uint8_t kFlagToDs = 0x01;
 constexpr uint8_t kFlagFromDs = 0x02;
 constexpr uint8_t kFlagRetry = 0x08;
+constexpr uint8_t kFlagOrder = 0x80;  // 管理・QoS データでは HT Control（+HTC）が付く
 constexpr uint16_t kDurationIdBit = 0x8000;
 
 bool controlHasAddr2(uint8_t sub) {
@@ -59,10 +61,15 @@ FrameHeader parseFrameHeader(const uint8_t* data, size_t len) {
     case FrameType::Management:
     case FrameType::Data: {
       size_t need = kMgmtHeader;
+      bool canHaveHtc = h.type == FrameType::Management;
       if (h.type == FrameType::Data) {
         if (h.toDs && h.fromDs) need += kDataAddr4;
-        if (h.subtype & 0x08) need += kQosControl;  // QoS データ
+        if (h.subtype & 0x08) {  // QoS データ
+          need += kQosControl;
+          canHaveHtc = true;
+        }
       }
+      if (canHaveHtc && (fc1 & kFlagOrder) != 0) need += kHtControl;
       if (len < need) return h;
       h.addr2 = data + 4 + kAddrLen;
       h.addr3 = data + 4 + kAddrLen * 2;

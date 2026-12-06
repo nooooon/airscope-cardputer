@@ -43,8 +43,9 @@ static void test_11n() {
   TEST_ASSERT_EQUAL_UINT32(72222, phyRateKbps(ht(7, false, true)));
   TEST_ASSERT_EQUAL_UINT32(135000, phyRateKbps(ht(7, true, false)));
   TEST_ASSERT_EQUAL_UINT32(150000, phyRateKbps(ht(7, true, true)));
-  // MCS7 20MHz、1300 バイト：20 + 160 = 180µs
-  TEST_ASSERT_EQUAL_UINT32(180, airtimeUs(ht(7, false, false), 1300));
+  // MCS7 20MHz、1300 バイト：36（HT-mixed のプリアンブル）+ 160 = 196µs
+  TEST_ASSERT_EQUAL_UINT32(196, airtimeUs(ht(7, false, false), 1300));
+  TEST_ASSERT_EQUAL_UINT32(36, preambleUs(ht(0, false, false)));
 }
 
 static void test_unknown_rates_are_zero() {

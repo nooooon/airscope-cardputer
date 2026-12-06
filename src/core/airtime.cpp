@@ -44,7 +44,7 @@ uint32_t preambleUs(const RxRate& r) {
   if (r.sigMode == kSigModeLegacy && is11b(r.rate)) {
     return is11bShort(r.rate) ? params::kPreamble11bShortUs : params::kPreamble11bLongUs;
   }
-  return params::kPreambleOfdmUs;
+  return r.sigMode == kSigModeHt ? params::kPreambleHtUs : params::kPreambleOfdmUs;
 }
 
 uint32_t airtimeUs(const RxRate& r, uint32_t lengthBytes) {

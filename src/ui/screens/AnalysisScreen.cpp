@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "ui/text_util.h"
 #include "ui/theme.h"
 
 namespace airscope {
@@ -35,14 +36,7 @@ void drawPct(M5Canvas& canvas, int right, int y, bool valid, float pct, uint16_t
 }  // namespace
 
 void AnalysisScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
-  if (data.currentChannel == 0) {
-    canvas.setFont(theme::fontJa());
-    canvas.setTextDatum(middle_center);
-    canvas.setTextColor(theme::kTextDim);
-    canvas.drawString("スキャン方式では計測しません", theme::kScreenWidth / 2,
-                      (top + theme::kScreenHeight) / 2);
-    return;
-  }
+  if (drawSnifferNotice(canvas, top, data)) return;
 
   // 見出し
   canvas.setFont(theme::fontJaSmall());

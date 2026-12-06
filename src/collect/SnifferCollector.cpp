@@ -22,6 +22,7 @@ constexpr UBaseType_t kTaskPriority = 2;
 constexpr BaseType_t kCollectCore = 0;
 constexpr uint32_t kPausePollMs = 100;
 constexpr uint32_t kDrainIntervalMs = 10;
+constexpr uint32_t kRetryMs = 1000;  // 受信の開始に失敗したときの再試行間隔
 #ifdef AIRSCOPE_DUMP_BEACON
 constexpr uint32_t kDumpLineDelayMs = 5;  // ダンプ 1 行ごとの待ち時間
 #endif
@@ -41,6 +42,7 @@ void pushFrame(Ring& ring, const wifi_pkt_rx_ctrl_t& rc, const uint8_t* payload,
   m.mcs = static_cast<uint8_t>(rc.mcs);
   m.cwb40 = rc.cwb != 0;
   m.sgi = rc.sgi != 0;
+  m.timestampUs = rc.timestamp;
   m.length = length;
   const size_t n = length < sizeof(slot->data) ? length : sizeof(slot->data);
   m.copied = static_cast<uint16_t>(n);
@@ -57,6 +59,7 @@ SnifferCollector* SnifferCollector::instance_ = nullptr;
 bool SnifferCollector::begin(DataStore& store) {
   store_ = &store;
   instance_ = this;
+  store_->setSnifferDwell(static_cast<uint16_t>(requestedDwellMs_.load()));
   if (!initWifiStation(kTag)) return false;
 
   // 管理・制御・データを受ける。制御フレームは全部（ACK・RTS・CTS・BlockAck の Duration を使う）
@@ -87,6 +90,7 @@ void SnifferCollector::setDwellMs(uint32_t ms) {
   const uint32_t maxMs = params::kDwellOptionsMs[params::kDwellOptionCount - 1];
   if (ms > maxMs) ms = maxMs;
   requestedDwellMs_.store(ms);
+  if (store_ != nullptr) store_->setSnifferDwell(static_cast<uint16_t>(ms));
 }
 
 // Wi-Fi タスクから呼ばれる。リングバッファにコピーするだけ（malloc・ログ・ロック・描画をしない）
@@ -109,10 +113,18 @@ void SnifferCollector::taskEntry(void* arg) { static_cast<SnifferCollector*>(arg
 bool SnifferCollector::setPromiscuous(bool on) {
   const esp_err_t err = esp_wifi_set_promiscuous(on);
   if (err != ESP_OK) {
-    Serial.printf("[%s] 受信の%sに失敗: %d\n", kTag, on ? "開始" : "停止", err);
+    // 開始に失敗したらステータスバーを ERR にする（ログは失敗し始めたときだけ）
+    if (!on && ready_.load()) {
+      Serial.printf("[%s] 受信の停止に失敗: %d\n", kTag, err);
+    } else if (on && ready_.exchange(false)) {
+      Serial.printf("[%s] 受信の開始に失敗: %d（再試行します）\n", kTag, err);
+    }
     return false;
   }
   promiscuousOn_ = on;
+  if (on && !ready_.exchange(true)) {
+    Serial.printf("[%s] 受信を開始\n", kTag);
+  }
   return true;
 }
 
@@ -125,7 +137,7 @@ void SnifferCollector::run() {
       continue;
     }
     if (!promiscuousOn_ && !setPromiscuous(true)) {
-      vTaskDelay(pdMS_TO_TICKS(kPausePollMs));
+      vTaskDelay(pdMS_TO_TICKS(kRetryMs));
       continue;
     }
     const uint32_t wanted = requestedDwellMs_.load();
@@ -200,7 +212,7 @@ void SnifferCollector::handleFrame(const RxMeta& meta, const uint8_t* data, uint
   rate.mcs = meta.mcs;
   rate.cwb40 = meta.cwb40;
   rate.sgi = meta.sgi;
-  addFrame(acc, header, meta.length, airtimeUs(rate, meta.length), meta.noise);
+  addFrame(acc, header, meta.length, airtimeUs(rate, meta.length), meta.noise, meta.timestampUs);
 }
 
 void SnifferCollector::handleBeacon(const RxMeta& meta, const uint8_t* data, uint8_t channel) {
@@ -227,9 +239,11 @@ void SnifferCollector::handleBeacon(const RxMeta& meta, const uint8_t* data, uin
       Serial.printf("[DUMP] ch=%u len=%u bytes=%u rssi=%d\n", static_cast<unsigned>(channel),
                     static_cast<unsigned>(meta.length), static_cast<unsigned>(len), meta.rssi);
       // USB シリアルの送信バッファがあふれて欠けないよう、32 バイトずつ 1 行にまとめて少し待つ
-      char line[32 * 2 + 2];
+      constexpr char kPrefix[] = "[DUMP] ";
+      char line[sizeof(kPrefix) - 1 + 32 * 2 + 2];
       for (size_t k = 0; k < len; k += 32) {
-        size_t n = 0;
+        std::memcpy(line, kPrefix, sizeof(kPrefix) - 1);
+        size_t n = sizeof(kPrefix) - 1;
         for (size_t j = k; j < len && j < k + 32; ++j) {
           n += snprintf(line + n, sizeof(line) - n, "%02x", copy[j]);
         }

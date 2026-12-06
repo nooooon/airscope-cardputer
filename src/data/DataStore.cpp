@@ -39,6 +39,13 @@ void DataStore::setCurrentChannel(uint8_t channel) {
   xSemaphoreGive(mutex_);
 }
 
+void DataStore::setSnifferDwell(uint16_t requestedDwellMs) {
+  xSemaphoreTake(mutex_, portMAX_DELAY);
+  data_.sniffer = true;
+  data_.requestedDwellMs = requestedDwellMs;
+  xSemaphoreGive(mutex_);
+}
+
 void DataStore::snapshot(Snapshot& out) const {
   xSemaphoreTake(mutex_, portMAX_DELAY);
   out = data_;

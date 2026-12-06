@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "core/utf8.h"
+#include "ui/theme.h"
 
 namespace airscope {
 
@@ -35,6 +36,21 @@ void fitText(M5Canvas& canvas, const char* text, int maxWidth, char* out, size_t
     keep = next;
   }
   std::memcpy(out + keep, kEllipsis, kEllipsisLen + 1);
+}
+
+bool drawSnifferNotice(M5Canvas& canvas, int top, const Snapshot& data) {
+  const char* message = nullptr;
+  if (!data.sniffer) {
+    message = "スキャン方式では計測しません";
+  } else if (data.currentChannel == 0) {
+    message = "計測を始めています…";
+  }
+  if (message == nullptr) return false;
+  canvas.setFont(theme::fontJa());
+  canvas.setTextDatum(middle_center);
+  canvas.setTextColor(theme::kTextDim);
+  canvas.drawString(message, theme::kScreenWidth / 2, (top + theme::kScreenHeight) / 2);
+  return true;
 }
 
 }  // namespace airscope

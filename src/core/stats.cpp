@@ -12,7 +12,7 @@ float capPercent(float v) { return v > kPercent ? kPercent : v; }
 }  // namespace
 
 void addFrame(DwellAccum& acc, const FrameHeader& header, uint32_t lengthBytes, uint32_t airtimeUs,
-              int8_t noiseFloor) {
+              int8_t noiseFloor, uint32_t rxTimeUs) {
   ++acc.frames;
   acc.bytes += lengthBytes;
   acc.airtimeUs += airtimeUs;
@@ -25,8 +25,19 @@ void addFrame(DwellAccum& acc, const FrameHeader& header, uint32_t lengthBytes, 
     ++acc.dataFrames;
     if (header.retry) ++acc.dataRetries;
   }
-  if (isReservationFrame(header)) {
-    acc.reservedUs += header.durationUs;
+  if (isReservationFrame(header) && header.durationUs > 0) {
+    const uint32_t start = rxTimeUs + airtimeUs;  // 予約はフレームの送信が終わってから
+    const uint32_t end = start + header.durationUs;
+    // 時刻は一周するので、差を符号付きで比べる
+    uint32_t from = start;
+    if (acc.hasNav && static_cast<int32_t>(acc.navEndUs - start) > 0) from = acc.navEndUs;
+    if (static_cast<int32_t>(end - from) > 0) {
+      acc.reservedUs += end - from;
+    }
+    if (!acc.hasNav || static_cast<int32_t>(end - acc.navEndUs) > 0) {
+      acc.navEndUs = end;
+      acc.hasNav = true;
+    }
   }
 }
 

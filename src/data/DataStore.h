@@ -20,8 +20,10 @@ struct Snapshot {
 
   // 巡回受信（P2）のときだけ入る
   ChannelMetrics metrics[params::kChannelCount];  // index 0 が ch1
-  uint8_t currentChannel = 0;  // 今滞在している ch（0 はスキャン方式）
-  uint16_t dwellMs = 0;        // 1ch の滞在時間
+  bool sniffer = false;        // 巡回受信で集めているか（false はスキャン方式）
+  uint8_t currentChannel = 0;  // 今滞在している ch（0 はまだ巡回していない）
+  uint16_t dwellMs = 0;        // 1ch の滞在時間（今の周回で使っている値）
+  uint16_t requestedDwellMs = 0;  // 選ばれている滞在時間（次の ch から反映）
   uint32_t droppedFrames = 0;  // リングバッファがあふれて捨てたフレーム数（起動からの合計）
 };
 
@@ -39,6 +41,9 @@ class DataStore {
 
   // 収集側（巡回受信）：ch に滞在し始めたときに書く（トラフィック画面の ▼）
   void setCurrentChannel(uint8_t channel);
+
+  // 収集側（巡回受信）：開始時と滞在時間を変えたときに書く
+  void setSnifferDwell(uint16_t requestedDwellMs);
 
   // UI 側：現在の内容をコピーする
   void snapshot(Snapshot& out) const;

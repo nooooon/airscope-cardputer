@@ -26,6 +26,7 @@ struct RxMeta {
   uint8_t mcs;
   bool cwb40;
   bool sgi;
+  uint32_t timestampUs;  // 受信時刻（rx_ctrl.timestamp、µs）
   uint16_t length;  // フレーム長（FCS 込み）
   uint16_t copied;  // data にコピーしたバイト数
 };

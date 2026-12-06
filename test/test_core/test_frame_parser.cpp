@@ -1,6 +1,7 @@
 #include <unity.h>
 
 #include "core/frame_parser.h"
+#include "core/ie_parser.h"
 #include "frame_builder.h"
 
 using namespace airscope;
@@ -95,6 +96,45 @@ static void test_control_frames() {
   TEST_ASSERT_FALSE(isReservationFrame(h));
 }
 
+// Order ビットが立った管理フレーム・QoS データには HT Control（4 バイト）が付く
+static void test_order_bit_adds_ht_control() {
+  FrameBuilder f;
+  f.put({0x80, 0x80, 0x00, 0x00});  // ビーコン、Order
+  f.putBroadcast();
+  f.putMac(5);
+  f.putMac(5);
+  f.put({0x10, 0x00});              // Sequence
+  f.put({0x00, 0x00, 0x00, 0x00});  // HT Control
+  f.put({0, 0, 0, 0, 0, 0, 0, 0});  // Timestamp
+  f.put({0x64, 0x00});              // Beacon Interval
+  f.put({0x01, 0x04});              // Capability
+  f.ssid("Order-AP");
+  f.ie(3, {4});
+  const FrameHeader h = parseFrameHeader(f.buf, f.len);
+  TEST_ASSERT_TRUE(h.valid);
+  TEST_ASSERT_EQUAL(28, h.headerLength);
+  ApInfo ap;
+  TEST_ASSERT_TRUE(parseBeacon(f.buf, f.len, ap));
+  TEST_ASSERT_EQUAL_STRING("Order-AP", ap.ssid);
+  TEST_ASSERT_EQUAL_UINT8(4, ap.channel);
+
+  FrameBuilder q;
+  q.put({0x88, 0x81, 0x00, 0x00});  // QoS Data、ToDS + Order
+  q.putMac(1);
+  q.putMac(2);
+  q.putMac(3);
+  q.put({0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});  // Sequence + QoS + HT Control
+  TEST_ASSERT_EQUAL(30, parseFrameHeader(q.buf, q.len).headerLength);
+
+  FrameBuilder d;
+  d.put({0x08, 0x81, 0x00, 0x00});  // QoS でないデータ + Order：HT Control は付かない
+  d.putMac(1);
+  d.putMac(2);
+  d.putMac(3);
+  d.put({0x00, 0x00});
+  TEST_ASSERT_EQUAL(24, parseFrameHeader(d.buf, d.len).headerLength);
+}
+
 static void test_too_short() {
   const uint8_t tiny[] = {0x80, 0x00, 0x00};
   TEST_ASSERT_FALSE(parseFrameHeader(tiny, sizeof(tiny)).valid);
@@ -109,5 +149,6 @@ void runFrameParserTests() {
   RUN_TEST(test_qos_data_with_retry);
   RUN_TEST(test_data_without_retry_and_wds);
   RUN_TEST(test_control_frames);
+  RUN_TEST(test_order_bit_adds_ht_control);
   RUN_TEST(test_too_short);
 }

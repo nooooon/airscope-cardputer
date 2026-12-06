@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "core/display_math.h"
+#include "ui/text_util.h"
 #include "ui/theme.h"
 
 namespace airscope {
@@ -43,14 +44,7 @@ void TrafficScreen::onKey(KeyAction action) {
 }
 
 void TrafficScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
-  if (data.currentChannel == 0) {
-    canvas.setFont(theme::fontJa());
-    canvas.setTextDatum(middle_center);
-    canvas.setTextColor(theme::kTextDim);
-    canvas.drawString("スキャン方式では計測しません", theme::kScreenWidth / 2,
-                      (top + theme::kScreenHeight) / 2);
-    return;
-  }
+  if (drawSnifferNotice(canvas, top, data)) return;
 
   // 目盛りの上限
   uint32_t scaleMax = 100;
@@ -125,9 +119,8 @@ void TrafficScreen::drawFooter(M5Canvas& canvas, const Snapshot& data) {
   char total[8];
   formatCompact(totalPps, total, sizeof(total));
 
-  // 要求した滞在時間（反映は次の ch から）
-  const unsigned dwell =
-      collector_ != nullptr ? static_cast<unsigned>(collector_->dwellMs()) : data.dwellMs;
+  // 選ばれている滞在時間（反映は次の ch から）
+  const unsigned dwell = data.requestedDwellMs;
   char line[64];
   snprintf(line, sizeof(line), "合計 %spkt/s  滞在 %ums  欠落 %u", total, dwell,
            static_cast<unsigned>(data.droppedFrames));

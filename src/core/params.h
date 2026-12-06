@@ -52,7 +52,8 @@ constexpr uint32_t kMinRetrySamples = 20;
 // 送信時間の推定に使うプリアンブル（µs）
 constexpr uint32_t kPreamble11bLongUs = 192;
 constexpr uint32_t kPreamble11bShortUs = 96;
-constexpr uint32_t kPreambleOfdmUs = 20;  // 11g / 11n
+constexpr uint32_t kPreambleOfdmUs = 20;  // 11g
+constexpr uint32_t kPreambleHtUs = 36;    // 11n（HT-mixed：L-STF/LTF/SIG + HT-SIG + HT-STF + HT-LTF 1 本）
 
 // 受信コールバックでリングバッファにコピーするフレーム先頭の長さ（バイト）
 constexpr size_t kBeaconCopyBytes = 384;  // IE を読むため長め

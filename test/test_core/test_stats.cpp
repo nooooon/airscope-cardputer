@@ -26,10 +26,10 @@ static FrameHeader ctrlHeader(uint8_t sub, uint16_t durationUs) {
 
 static void test_add_frame() {
   DwellAccum acc;
-  addFrame(acc, dataHeader(false), 100, 50, -95);
-  addFrame(acc, dataHeader(true), 200, 70, -93);
-  addFrame(acc, ctrlHeader(subtype::kCts, 300), 14, 39, 0);  // ノイズ 0 は数えない
-  addFrame(acc, FrameHeader{}, 10, 0, -94);                  // ヘッダー不正でもフレームは数える
+  addFrame(acc, dataHeader(false), 100, 50, -95, 1000);
+  addFrame(acc, dataHeader(true), 200, 70, -93, 2000);
+  addFrame(acc, ctrlHeader(subtype::kCts, 300), 14, 39, 0, 3000);  // ノイズ 0 は数えない
+  addFrame(acc, FrameHeader{}, 10, 0, -94, 4000);                  // ヘッダー不正でもフレームは数える
   TEST_ASSERT_EQUAL_UINT32(4, acc.frames);
   TEST_ASSERT_EQUAL_UINT32(324, acc.bytes);
   TEST_ASSERT_EQUAL_UINT64(159, acc.airtimeUs);
@@ -119,6 +119,35 @@ static void test_channel_bss_load() {
   TEST_ASSERT_EQUAL_INT16(-1, channelBssLoadPct(table, 11));
 }
 
+// RTS → CTS → BlockAck の Duration は同じ区間を含むので、重なりは 1 回だけ数える
+static void test_reservation_overlap_counted_once() {
+  DwellAccum acc;
+  // RTS：時刻 1000 に受信、送信 50µs、Duration 300 → 予約 1050〜1350
+  addFrame(acc, ctrlHeader(subtype::kRts, 300), 20, 50, 0, 1000);
+  TEST_ASSERT_EQUAL_UINT64(300, acc.reservedUs);
+  // CTS：時刻 1060、送信 40µs、Duration 250 → 1100〜1350（全部 RTS の予約の中）
+  addFrame(acc, ctrlHeader(subtype::kCts, 250), 14, 40, 0, 1060);
+  TEST_ASSERT_EQUAL_UINT64(300, acc.reservedUs);
+  // BlockAck：時刻 1300、送信 30µs、Duration 200 → 1330〜1530（1350 より後の 180µs だけ増える）
+  addFrame(acc, ctrlHeader(subtype::kBlockAck, 200), 32, 30, 0, 1300);
+  TEST_ASSERT_EQUAL_UINT64(480, acc.reservedUs);
+  // 離れた CTS-to-self：時刻 5000、送信 40µs、Duration 100 → そのまま 100µs 増える
+  addFrame(acc, ctrlHeader(subtype::kCts, 100), 14, 40, 0, 5000);
+  TEST_ASSERT_EQUAL_UINT64(580, acc.reservedUs);
+  // Duration 0 の ACK は何も足さない
+  addFrame(acc, ctrlHeader(subtype::kAck, 0), 14, 40, 0, 6000);
+  TEST_ASSERT_EQUAL_UINT64(580, acc.reservedUs);
+}
+
+// 受信時刻の時計が一周しても、差で比べるので正しく数える
+static void test_reservation_across_timer_wrap() {
+  DwellAccum acc;
+  const uint32_t t = 0xFFFFFF00u;  // 一周の 256µs 前
+  addFrame(acc, ctrlHeader(subtype::kRts, 300), 20, 0, 0, t);     // t〜t+300（一周をまたぐ）
+  addFrame(acc, ctrlHeader(subtype::kCts, 400), 14, 0, 0, t + 100);  // t+100〜t+500
+  TEST_ASSERT_EQUAL_UINT64(500, acc.reservedUs);
+}
+
 static void test_mean_noise() {
   ChannelMetrics m[3];
   float mean = 0.0f;
@@ -137,6 +166,8 @@ static void test_mean_noise() {
 }
 
 void runStatsTests() {
+  RUN_TEST(test_reservation_overlap_counted_once);
+  RUN_TEST(test_reservation_across_timer_wrap);
   RUN_TEST(test_mean_noise);
   RUN_TEST(test_add_frame);
   RUN_TEST(test_metrics_from_history);

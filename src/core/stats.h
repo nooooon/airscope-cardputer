@@ -21,11 +21,17 @@ struct DwellAccum {
   int32_t noiseSum = 0;
   uint32_t noiseCount = 0;
   uint32_t dwellUs = 0;        // 実際の滞在時間
+  // 予約（NAV）の重なりを数えないための作業用。予約が入っている最後の時刻（受信時刻の時計、µs）
+  bool hasNav = false;
+  uint32_t navEndUs = 0;
 };
 
 // 受信した 1 フレームを足す。header が不正（短すぎる）でも、フレーム数・バイト数・送信時間・ノイズは数える。
+// rxTimeUs は受信時刻（µs、一周しても差で比べる）。予約は「受信時刻＋送信時間」から Duration の間とし、
+// 前の予約と重なった部分は数えない（RTS→CTS→データ→BlockAck の Duration は同じ区間を含むため）。
+// 予約フレームは受信順に渡すこと。
 void addFrame(DwellAccum& acc, const FrameHeader& header, uint32_t lengthBytes, uint32_t airtimeUs,
-              int8_t noiseFloor);
+              int8_t noiseFloor, uint32_t rxTimeUs);
 
 // 直近 params::kAverageRounds 周の滞在の履歴（1ch 分）
 struct ChannelHistory {
