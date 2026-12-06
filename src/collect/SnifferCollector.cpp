@@ -22,6 +22,9 @@ constexpr UBaseType_t kTaskPriority = 2;
 constexpr BaseType_t kCollectCore = 0;
 constexpr uint32_t kPausePollMs = 100;
 constexpr uint32_t kDrainIntervalMs = 10;
+#ifdef AIRSCOPE_DUMP_BEACON
+constexpr uint32_t kDumpLineDelayMs = 5;  // ダンプ 1 行ごとの待ち時間
+#endif
 // 1 回の読み出しで処理する上限（受信が多すぎても滞在時間の計測を遅らせないため）
 constexpr size_t kMaxDrainPerCall = 512;
 
@@ -202,8 +205,10 @@ void SnifferCollector::handleFrame(const RxMeta& meta, const uint8_t* data, uint
 
 void SnifferCollector::handleBeacon(const RxMeta& meta, const uint8_t* data, uint8_t channel) {
   if (meta.channel != channel) return;
+  // FCS（末尾 4 バイト）を IE として読まないよう除く
+  const size_t len = frameLengthWithoutFcs(meta.length, meta.copied);
   ApInfo ap;
-  if (!parseBeacon(data, meta.copied, ap)) return;
+  if (!parseBeacon(data, len, ap)) return;
   if (ap.channel == 0) ap.channel = channel;
   if (!inRange(ap.channel)) return;
   ap.rssi = meta.rssi;
@@ -216,12 +221,21 @@ void SnifferCollector::handleBeacon(const RxMeta& meta, const uint8_t* data, uin
   if (!dumped_[i]) {
     dumped_[i] = true;
     uint8_t copy[params::kBeaconCopyBytes];
-    std::memcpy(copy, data, meta.copied);
-    if (anonymizeBeacon(copy, meta.copied, static_cast<uint8_t>(channel))) {
-      Serial.printf("[DUMP] ch=%u len=%u copied=%u rssi=%d\n", static_cast<unsigned>(channel),
-                    static_cast<unsigned>(meta.length), static_cast<unsigned>(meta.copied), meta.rssi);
-      for (size_t k = 0; k < meta.copied; ++k) {
-        Serial.printf("%02x%s", copy[k], (k % 32 == 31 || k + 1 == meta.copied) ? "\n" : "");
+    std::memcpy(copy, data, len);
+    if (anonymizeBeacon(copy, len, static_cast<uint8_t>(channel))) {
+      // 出すのは FCS を除いた部分だけ
+      Serial.printf("[DUMP] ch=%u len=%u bytes=%u rssi=%d\n", static_cast<unsigned>(channel),
+                    static_cast<unsigned>(meta.length), static_cast<unsigned>(len), meta.rssi);
+      // USB シリアルの送信バッファがあふれて欠けないよう、32 バイトずつ 1 行にまとめて少し待つ
+      char line[32 * 2 + 2];
+      for (size_t k = 0; k < len; k += 32) {
+        size_t n = 0;
+        for (size_t j = k; j < len && j < k + 32; ++j) {
+          n += snprintf(line + n, sizeof(line) - n, "%02x", copy[j]);
+        }
+        line[n++] = '\n';
+        Serial.write(reinterpret_cast<const uint8_t*>(line), n);
+        vTaskDelay(pdMS_TO_TICKS(kDumpLineDelayMs));
       }
     }
   }

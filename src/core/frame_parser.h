@@ -43,6 +43,16 @@ FrameHeader parseFrameHeader(const uint8_t* data, size_t len);
 // Duration を「予約時間」として数える制御フレーム（RTS・CTS・ACK・BlockAck）か
 bool isReservationFrame(const FrameHeader& header);
 
+// 受信したフレームの末尾には FCS（4 バイト）が付いている。
+constexpr size_t kFcsLength = 4;
+
+// 解析に渡す長さ。frameLength は FCS 込みの長さ、copied は実際にコピーしたバイト数。
+// 全部コピーできていれば FCS を除き、途中で切っていれば（FCS は入っていないので）copied のまま。
+inline size_t frameLengthWithoutFcs(size_t frameLength, size_t copied) {
+  if (copied < frameLength) return copied;
+  return frameLength > kFcsLength ? frameLength - kFcsLength : 0;
+}
+
 // ビーコンか（受信コールバックで振り分けに使う。Frame Control の 1 バイト目だけを見る）
 inline bool isBeaconFrameControl(uint8_t fc0) { return fc0 == 0x80; }
 

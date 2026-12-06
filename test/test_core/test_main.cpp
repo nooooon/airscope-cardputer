@@ -13,6 +13,7 @@ void runAirtimeTests();
 void runStatsTests();
 void runRingBufferTests();
 void runDisplayMathTests();
+void runFixtureTests();
 
 void setUp() {}
 void tearDown() {}
@@ -30,6 +31,7 @@ int main(int, char**) {
   runAirtimeTests();
   runStatsTests();
   runDisplayMathTests();
+  runFixtureTests();
   runRingBufferTests();
   return UNITY_END();
 }
