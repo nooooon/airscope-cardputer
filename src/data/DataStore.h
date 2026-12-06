@@ -7,6 +7,7 @@
 
 #include "core/ap_info.h"
 #include "core/scoring.h"
+#include "core/stats.h"
 
 namespace airscope {
 
@@ -16,6 +17,14 @@ struct Snapshot {
   uint32_t scanCount = 0;      // 完了したスキャンの回数
   uint16_t lastScanFound = 0;  // 直近のスキャンで見えた AP 数
   uint32_t lastScanMs = 0;     // 直近のスキャンが終わった時刻（millis）
+
+  // 巡回受信（P2）のときだけ入る
+  ChannelMetrics metrics[params::kChannelCount];  // index 0 が ch1
+  bool sniffer = false;        // 巡回受信で集めているか（false はスキャン方式）
+  uint8_t currentChannel = 0;  // 今滞在している ch（0 はまだ巡回していない）
+  uint16_t dwellMs = 0;        // 1ch の滞在時間（今の周回で使っている値）
+  uint16_t requestedDwellMs = 0;  // 選ばれている滞在時間（次の ch から反映）
+  uint32_t droppedFrames = 0;  // リングバッファがあふれて捨てたフレーム数（起動からの合計）
 };
 
 class DataStore {
@@ -25,6 +34,16 @@ class DataStore {
   // 収集側：1 回のスキャンの結果をまとめて書く
   void update(const ApTable& table, const ChannelScores& scores, uint32_t scanCount,
               uint16_t lastScanFound, uint32_t nowMs);
+
+  // 収集側（巡回受信）：1ch の滞在が終わるたびに書く。rounds は完了した周回数
+  void updateSniffer(const ApTable& table, const ChannelScores& scores, const ChannelMetrics* metrics,
+                     uint32_t rounds, uint16_t dwellMs, uint32_t droppedFrames, uint32_t nowMs);
+
+  // 収集側（巡回受信）：ch に滞在し始めたときに書く（トラフィック画面の ▼）
+  void setCurrentChannel(uint8_t channel);
+
+  // 収集側（巡回受信）：開始時と滞在時間を変えたときに書く
+  void setSnifferDwell(uint16_t requestedDwellMs);
 
   // UI 側：現在の内容をコピーする
   void snapshot(Snapshot& out) const;

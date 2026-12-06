@@ -21,6 +21,7 @@ class ScanCollector : public ICollector {
   void setPaused(bool paused) override { paused_.store(paused); }
   bool isPaused() const override { return paused_.load(); }
   bool isReady() const override { return ready_.load(); }
+  const char* modeLabel() const override { return "SCAN"; }
 
  private:
   static void taskEntry(void* arg);

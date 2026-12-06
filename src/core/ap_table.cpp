@@ -37,10 +37,12 @@ int findReplaceable(const ApTable& table, uint32_t scanIndex) {
   return stale >= 0 ? stale : weakest;
 }
 
-void removeExpired(ApTable& table, uint32_t scanIndex) {
+}  // namespace
+
+void expireAps(ApTable& table, uint32_t round) {
   uint8_t kept = 0;
   for (uint8_t i = 0; i < table.count; ++i) {
-    const bool expired = scanIndex - table.aps[i].lastSeenScan >= params::kApExpireScans;
+    const bool expired = round - table.aps[i].lastSeenScan >= params::kApExpireScans;
     if (!expired) {
       if (kept != i) {
         table.aps[kept] = table.aps[i];
@@ -51,29 +53,33 @@ void removeExpired(ApTable& table, uint32_t scanIndex) {
   table.count = kept;
 }
 
-}  // namespace
+void upsertAp(ApTable& table, const ApInfo& ap, uint32_t round, bool updateRssi) {
+  ApInfo entry = ap;
+  entry.lastSeenScan = round;
+
+  const int existing = findByBssid(table, entry.bssid);
+  if (existing >= 0) {
+    if (!updateRssi) {
+      entry.rssi = table.aps[existing].rssi;
+    }
+    table.aps[existing] = entry;
+  } else if (table.count < params::kMaxAps) {
+    table.aps[table.count++] = entry;
+  } else {
+    const int target = findReplaceable(table, round);
+    const ApInfo& victim = table.aps[target];
+    // 今回見えていない AP なら無条件に、今回見えている AP なら新しい方が強いときだけ入れ替える
+    if (victim.lastSeenScan != round || entry.rssi > victim.rssi) {
+      table.aps[target] = entry;
+    }
+  }
+}
 
 void mergeScan(ApTable& table, const ApInfo* scan, size_t scanCount, uint32_t scanIndex) {
   // 先に期限切れの AP を消して、今回見えた AP の枠を空ける
-  removeExpired(table, scanIndex);
-
+  expireAps(table, scanIndex);
   for (size_t i = 0; i < scanCount; ++i) {
-    ApInfo entry = scan[i];
-    entry.lastSeenScan = scanIndex;
-
-    const int existing = findByBssid(table, entry.bssid);
-    if (existing >= 0) {
-      table.aps[existing] = entry;
-    } else if (table.count < params::kMaxAps) {
-      table.aps[table.count++] = entry;
-    } else {
-      const int target = findReplaceable(table, scanIndex);
-      const ApInfo& victim = table.aps[target];
-      // 今回見えていない AP なら無条件に、今回見えている AP なら新しい方が強いときだけ入れ替える
-      if (victim.lastSeenScan != scanIndex || entry.rssi > victim.rssi) {
-        table.aps[target] = entry;
-      }
-    }
+    upsertAp(table, scan[i], scanIndex);
   }
 }
 

@@ -104,6 +104,31 @@ static void test_empty_scans_expire_everything() {
   TEST_ASSERT_EQUAL_UINT8(0, gTable.count);
 }
 
+static void test_upsert_keeps_rssi_when_heard_off_channel() {
+  gTable = ApTable{};
+  upsertAp(gTable, makeAp(1, 6, -50), 1);
+  ApInfo weak = makeAp(1, 6, -85);
+  weak.hasBssLoad = true;
+  upsertAp(gTable, weak, 1, false);  // 隣の ch で聞こえた弱いビーコン
+  TEST_ASSERT_EQUAL_UINT8(1, gTable.count);
+  TEST_ASSERT_EQUAL_INT8(-50, gTable.aps[0].rssi);  // RSSI は変えない
+  TEST_ASSERT_TRUE(gTable.aps[0].hasBssLoad);      // ほかの情報は更新する
+  upsertAp(gTable, makeAp(2, 1, -80), 1, false);   // 新しい AP はその値で入れる
+  TEST_ASSERT_EQUAL_INT8(-80, gTable.aps[1].rssi);
+}
+
+static void test_expire_aps_by_round() {
+  gTable = ApTable{};
+  upsertAp(gTable, makeAp(1, 1, -50), 1);
+  upsertAp(gTable, makeAp(2, 6, -50), 1);
+  upsertAp(gTable, makeAp(1, 1, -50), 2);
+  expireAps(gTable, 3);  // AP2 は 2 周見えていない → 残る
+  TEST_ASSERT_EQUAL_UINT8(2, gTable.count);
+  expireAps(gTable, 4);  // AP2 は 3 周見えていない → 消える
+  TEST_ASSERT_EQUAL_UINT8(1, gTable.count);
+  TEST_ASSERT_EQUAL_UINT8(1, gTable.aps[0].bssid[5]);
+}
+
 static void test_sort_by_rssi_and_channel() {
   gTable = ApTable{};
   ApInfo scan[] = {makeAp(1, 11, -70), makeAp(2, 1, -50), makeAp(3, 6, -50), makeAp(4, 1, -80)};
@@ -132,5 +157,7 @@ void runApTableTests() {
   RUN_TEST(test_full_table_prefers_replacing_stale_aps);
   RUN_TEST(test_expired_aps_are_removed_before_merge);
   RUN_TEST(test_empty_scans_expire_everything);
+  RUN_TEST(test_upsert_keeps_rssi_when_heard_off_channel);
+  RUN_TEST(test_expire_aps_by_round);
   RUN_TEST(test_sort_by_rssi_and_channel);
 }
