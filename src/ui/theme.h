@@ -41,6 +41,28 @@ inline uint16_t colorForScore(uint8_t score) {
   return kCongested;
 }
 
+// 利用率（%）の色分け：〜30 は空き、〜60 はやや混雑、それ以上は混雑
+constexpr float kUtilFreeMaxPct = 30.0f;
+constexpr float kUtilBusyMaxPct = 60.0f;
+// 再送率（%）の色分け：〜10 は空き、〜25 はやや混雑、それ以上は混雑
+constexpr float kRetryFreeMaxPct = 10.0f;
+constexpr float kRetryBusyMaxPct = 25.0f;
+// ノイズが全 ch の平均よりこれ以上高ければ黄色で出す（dB）
+constexpr float kNoiseHighDiffDb = 5.0f;
+
+inline uint16_t colorForLevel(float value, float freeMax, float busyMax) {
+  if (value <= freeMax) return kFree;
+  if (value <= busyMax) return kBusy;
+  return kCongested;
+}
+inline uint16_t colorForUtil(float pct) { return colorForLevel(pct, kUtilFreeMaxPct, kUtilBusyMaxPct); }
+inline uint16_t colorForRetry(float pct) {
+  return colorForLevel(pct, kRetryFreeMaxPct, kRetryBusyMaxPct);
+}
+
+// トラフィック画面：パケット数/秒の目盛りの最小値
+constexpr uint32_t kPacketScaleMin = 50;
+
 // 重なり表示・AP 一覧の RSSI の範囲（dBm）
 constexpr int kRssiPlotTop = -40;
 constexpr int kRssiPlotBottom = -90;
@@ -59,6 +81,7 @@ constexpr const char* kHiddenSsidLabel = "(非公開)";
 inline const lgfx::IFont* fontJaSmall() { return &fonts::efontJA_10; }
 inline const lgfx::IFont* fontJa() { return &fonts::efontJA_12; }
 inline const lgfx::IFont* fontMono() { return &fonts::Font0; }  // 6x8 等幅
+inline const lgfx::IFont* fontTiny() { return &fonts::TomThumb; }  // 4x6、棒の上の数値用
 
 }  // namespace theme
 }  // namespace airscope

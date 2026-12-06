@@ -82,4 +82,18 @@ int16_t channelBssLoadPct(const ApTable& table, uint8_t channel) {
   return best;
 }
 
+bool meanNoiseDbm(const ChannelMetrics* metrics, size_t count, float& out) {
+  float sum = 0.0f;
+  size_t n = 0;
+  for (size_t i = 0; i < count; ++i) {
+    if (metrics[i].rounds > 0 && metrics[i].hasNoise) {
+      sum += metrics[i].noiseDbm;
+      ++n;
+    }
+  }
+  if (n == 0) return false;
+  out = sum / static_cast<float>(n);
+  return true;
+}
+
 }  // namespace airscope

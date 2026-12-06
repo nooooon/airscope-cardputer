@@ -131,7 +131,7 @@ void SnifferCollector::run() {
       resetHistory();  // 滞在時間が違う値を平均しない
     }
     if (!dwellOn(channel, activeDwellMs_)) continue;  // 一時停止で中断：同じ ch からやり直す
-    publish(channel);
+    publish();
     if (channel == params::kMaxChannel) {
       finishRound();
       channel = params::kMinChannel;
@@ -146,6 +146,7 @@ bool SnifferCollector::dwellOn(uint8_t channel, uint32_t dwellMs) {
   if (err != ESP_OK) {
     Serial.printf("[%s] ch%u への切り替えに失敗: %d\n", kTag, static_cast<unsigned>(channel), err);
   }
+  store_->setCurrentChannel(channel);
   // 切り替え前に受けたフレームは捨てる
   beaconRing_.discardAll();
   frameRing_.discardAll();
@@ -227,12 +228,12 @@ void SnifferCollector::handleBeacon(const RxMeta& meta, const uint8_t* data, uin
 #endif
 }
 
-void SnifferCollector::publish(uint8_t channel) {
+void SnifferCollector::publish() {
   computeChannelScores(table_, scores_);
   for (size_t i = 0; i < params::kChannelCount; ++i) {
     metrics_[i].bssLoadPct = channelBssLoadPct(table_, static_cast<uint8_t>(i + params::kMinChannel));
   }
-  store_->updateSniffer(table_, scores_, metrics_, completedRounds_, channel,
+  store_->updateSniffer(table_, scores_, metrics_, completedRounds_,
                         static_cast<uint16_t>(activeDwellMs_), droppedFrames(), millis());
 }
 

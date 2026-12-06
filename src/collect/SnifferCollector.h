@@ -61,7 +61,7 @@ class SnifferCollector : public ICollector {
   void drain(uint8_t channel, DwellAccum& acc);
   void handleFrame(const RxMeta& meta, const uint8_t* data, uint8_t channel, DwellAccum& acc);
   void handleBeacon(const RxMeta& meta, const uint8_t* data, uint8_t channel);
-  void publish(uint8_t channel);
+  void publish();
   void finishRound();
   void resetHistory();
   uint32_t droppedFrames() const { return beaconRing_.dropped() + frameRing_.dropped(); }

@@ -35,8 +35,10 @@ class DataStore {
 
   // 収集側（巡回受信）：1ch の滞在が終わるたびに書く。rounds は完了した周回数
   void updateSniffer(const ApTable& table, const ChannelScores& scores, const ChannelMetrics* metrics,
-                     uint32_t rounds, uint8_t currentChannel, uint16_t dwellMs, uint32_t droppedFrames,
-                     uint32_t nowMs);
+                     uint32_t rounds, uint16_t dwellMs, uint32_t droppedFrames, uint32_t nowMs);
+
+  // 収集側（巡回受信）：ch に滞在し始めたときに書く（トラフィック画面の ▼）
+  void setCurrentChannel(uint8_t channel);
 
   // UI 側：現在の内容をコピーする
   void snapshot(Snapshot& out) const;

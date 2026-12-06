@@ -119,7 +119,25 @@ static void test_channel_bss_load() {
   TEST_ASSERT_EQUAL_INT16(-1, channelBssLoadPct(table, 11));
 }
 
+static void test_mean_noise() {
+  ChannelMetrics m[3];
+  float mean = 0.0f;
+  TEST_ASSERT_FALSE(meanNoiseDbm(m, 3, mean));  // データなし
+  m[0].rounds = 1;
+  m[0].hasNoise = true;
+  m[0].noiseDbm = -96.0f;
+  m[1].rounds = 1;
+  m[1].hasNoise = false;  // ノイズが取れていない ch は除く
+  m[1].noiseDbm = -10.0f;
+  m[2].rounds = 2;
+  m[2].hasNoise = true;
+  m[2].noiseDbm = -90.0f;
+  TEST_ASSERT_TRUE(meanNoiseDbm(m, 3, mean));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, -93.0f, mean);
+}
+
 void runStatsTests() {
+  RUN_TEST(test_mean_noise);
   RUN_TEST(test_add_frame);
   RUN_TEST(test_metrics_from_history);
   RUN_TEST(test_moving_average_keeps_last_rounds);

@@ -52,6 +52,9 @@ struct ChannelMetrics {
 
 ChannelMetrics computeMetrics(const ChannelHistory& history);
 
+// ノイズが取れている ch の平均ノイズ（dBm）。1ch も無ければ false。
+bool meanNoiseDbm(const ChannelMetrics* metrics, size_t count, float& out);
+
 // その ch（primary）の AP の BSS Load 利用率（%）の最大値。BSS Load を出している AP が無ければ -1。
 int16_t channelBssLoadPct(const ApTable& table, uint8_t channel);
 

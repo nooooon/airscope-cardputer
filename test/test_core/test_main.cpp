@@ -12,6 +12,7 @@ void runIeParserTests();
 void runAirtimeTests();
 void runStatsTests();
 void runRingBufferTests();
+void runDisplayMathTests();
 
 void setUp() {}
 void tearDown() {}
@@ -28,6 +29,7 @@ int main(int, char**) {
   runIeParserTests();
   runAirtimeTests();
   runStatsTests();
+  runDisplayMathTests();
   runRingBufferTests();
   return UNITY_END();
 }

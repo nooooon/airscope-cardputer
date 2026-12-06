@@ -2,10 +2,12 @@
 
 #include <M5Cardputer.h>
 
+#include "ui/screens/AnalysisScreen.h"
 #include "ui/screens/ApListScreen.h"
 #include "ui/screens/OverlapScreen.h"
 #include "ui/screens/OverviewScreen.h"
 #include "ui/screens/PlaceholderScreen.h"
+#include "ui/screens/TrafficScreen.h"
 #include "ui/theme.h"
 
 namespace airscope {
@@ -16,8 +18,8 @@ namespace {
 OverviewScreen gOverview;
 OverlapScreen gOverlap;
 ApListScreen gApList;
-PlaceholderScreen gTraffic{"トラフィック", "P2で実装予定"};
-PlaceholderScreen gAnalysis{"解析", "P2で実装予定"};
+TrafficScreen gTraffic;
+AnalysisScreen gAnalysis;
 PlaceholderScreen gReport{"レポート", "P3で実装予定"};
 PlaceholderScreen gWaterfall{"ウォーターフォール", "P3で実装予定"};
 
@@ -29,7 +31,9 @@ Screen* const gScreens[kNumberKeyScreenCount] = {
 }  // namespace
 
 ScreenManager::ScreenManager(M5GFX& display, DataStore& store, ICollector& collector)
-    : display_(display), store_(store), collector_(collector), canvas_(&display) {}
+    : display_(display), store_(store), collector_(collector), canvas_(&display) {
+  gTraffic.setCollector(&collector_);
+}
 
 bool ScreenManager::begin() {
   canvas_.setColorDepth(16);
