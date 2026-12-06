@@ -125,7 +125,7 @@ void ScreenManager::drawStatusBar() {
   canvas_.setTextColor(theme::kText);
   canvas_.drawString(right, theme::kScreenWidth - 3, h / 2);
 
-  const char* state = "SCAN";
+  const char* state = collector_.modeLabel();
   uint16_t stateColor = theme::kFree;
   if (!collector_.isReady()) {
     state = "ERR";

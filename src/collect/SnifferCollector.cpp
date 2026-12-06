@@ -1,0 +1,257 @@
+#include "SnifferCollector.h"
+
+#include <Arduino.h>
+#include <esp_timer.h>
+
+#include <cstring>
+
+#include "collect/WifiInit.h"
+#include "core/airtime.h"
+#include "core/ap_table.h"
+#include "core/frame_parser.h"
+#include "core/ie_parser.h"
+#include "data/DataStore.h"
+
+namespace airscope {
+
+namespace {
+
+constexpr const char* kTag = "RX";
+constexpr uint32_t kTaskStackSize = 6144;
+constexpr UBaseType_t kTaskPriority = 2;
+constexpr BaseType_t kCollectCore = 0;
+constexpr uint32_t kPausePollMs = 100;
+constexpr uint32_t kDrainIntervalMs = 10;
+// 1 回の読み出しで処理する上限（受信が多すぎても滞在時間の計測を遅らせないため）
+constexpr size_t kMaxDrainPerCall = 512;
+
+template <typename Ring>
+void pushFrame(Ring& ring, const wifi_pkt_rx_ctrl_t& rc, const uint8_t* payload, uint16_t length) {
+  auto* slot = ring.acquire();
+  if (slot == nullptr) return;  // 満杯：捨てる（数はリングが数える）
+  RxMeta& m = slot->meta;
+  m.rssi = static_cast<int8_t>(rc.rssi);
+  m.noise = static_cast<int8_t>(rc.noise_floor);
+  m.channel = static_cast<uint8_t>(rc.channel);
+  m.sigMode = static_cast<uint8_t>(rc.sig_mode);
+  m.rate = static_cast<uint8_t>(rc.rate);
+  m.mcs = static_cast<uint8_t>(rc.mcs);
+  m.cwb40 = rc.cwb != 0;
+  m.sgi = rc.sgi != 0;
+  m.length = length;
+  const size_t n = length < sizeof(slot->data) ? length : sizeof(slot->data);
+  m.copied = static_cast<uint16_t>(n);
+  std::memcpy(slot->data, payload, n);
+  ring.commit();
+}
+
+bool inRange(uint8_t ch) { return ch >= params::kMinChannel && ch <= params::kMaxChannel; }
+
+}  // namespace
+
+SnifferCollector* SnifferCollector::instance_ = nullptr;
+
+bool SnifferCollector::begin(DataStore& store) {
+  store_ = &store;
+  instance_ = this;
+  if (!initWifiStation(kTag)) return false;
+
+  // 管理・制御・データを受ける。制御フレームは全部（ACK・RTS・CTS・BlockAck の Duration を使う）
+  wifi_promiscuous_filter_t filter = {};
+  filter.filter_mask =
+      WIFI_PROMIS_FILTER_MASK_MGMT | WIFI_PROMIS_FILTER_MASK_CTRL | WIFI_PROMIS_FILTER_MASK_DATA;
+  wifi_promiscuous_filter_t ctrlFilter = {};
+  ctrlFilter.filter_mask = WIFI_PROMIS_CTRL_FILTER_MASK_ALL;
+  if (esp_wifi_set_promiscuous_filter(&filter) != ESP_OK ||
+      esp_wifi_set_promiscuous_ctrl_filter(&ctrlFilter) != ESP_OK ||
+      esp_wifi_set_promiscuous_rx_cb(&SnifferCollector::rxCallback) != ESP_OK) {
+    Serial.printf("[%s] 受信の設定に失敗\n", kTag);
+    return false;
+  }
+
+  const BaseType_t created = xTaskCreatePinnedToCore(taskEntry, "sniff", kTaskStackSize, this,
+                                                     kTaskPriority, &task_, kCollectCore);
+  if (created != pdPASS) {
+    Serial.printf("[%s] タスクの作成に失敗\n", kTag);
+    return false;
+  }
+  ready_.store(true);
+  return true;
+}
+
+void SnifferCollector::setDwellMs(uint32_t ms) {
+  if (ms < params::kDwellOptionsMs[0]) ms = params::kDwellOptionsMs[0];
+  const uint32_t maxMs = params::kDwellOptionsMs[params::kDwellOptionCount - 1];
+  if (ms > maxMs) ms = maxMs;
+  requestedDwellMs_.store(ms);
+}
+
+// Wi-Fi タスクから呼ばれる。リングバッファにコピーするだけ（malloc・ログ・ロック・描画をしない）
+void SnifferCollector::rxCallback(void* buf, wifi_promiscuous_pkt_type_t type) {
+  SnifferCollector* self = instance_;
+  if (self == nullptr || buf == nullptr || type == WIFI_PKT_MISC) return;
+  const auto* pkt = static_cast<const wifi_promiscuous_pkt_t*>(buf);
+  const wifi_pkt_rx_ctrl_t& rc = pkt->rx_ctrl;
+  const uint16_t length = static_cast<uint16_t>(rc.sig_len);
+  if (length == 0) return;
+  if (type == WIFI_PKT_MGMT && isBeaconFrameControl(pkt->payload[0])) {
+    pushFrame(self->beaconRing_, rc, pkt->payload, length);
+  } else {
+    pushFrame(self->frameRing_, rc, pkt->payload, length);
+  }
+}
+
+void SnifferCollector::taskEntry(void* arg) { static_cast<SnifferCollector*>(arg)->run(); }
+
+bool SnifferCollector::setPromiscuous(bool on) {
+  const esp_err_t err = esp_wifi_set_promiscuous(on);
+  if (err != ESP_OK) {
+    Serial.printf("[%s] 受信の%sに失敗: %d\n", kTag, on ? "開始" : "停止", err);
+    return false;
+  }
+  promiscuousOn_ = on;
+  return true;
+}
+
+void SnifferCollector::run() {
+  uint8_t channel = params::kMinChannel;
+  for (;;) {
+    if (paused_.load()) {
+      if (promiscuousOn_) setPromiscuous(false);
+      vTaskDelay(pdMS_TO_TICKS(kPausePollMs));
+      continue;
+    }
+    if (!promiscuousOn_ && !setPromiscuous(true)) {
+      vTaskDelay(pdMS_TO_TICKS(kPausePollMs));
+      continue;
+    }
+    const uint32_t wanted = requestedDwellMs_.load();
+    if (wanted != activeDwellMs_) {
+      activeDwellMs_ = wanted;
+      resetHistory();  // 滞在時間が違う値を平均しない
+    }
+    if (!dwellOn(channel, activeDwellMs_)) continue;  // 一時停止で中断：同じ ch からやり直す
+    publish(channel);
+    if (channel == params::kMaxChannel) {
+      finishRound();
+      channel = params::kMinChannel;
+    } else {
+      ++channel;
+    }
+  }
+}
+
+bool SnifferCollector::dwellOn(uint8_t channel, uint32_t dwellMs) {
+  const esp_err_t err = esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
+  if (err != ESP_OK) {
+    Serial.printf("[%s] ch%u への切り替えに失敗: %d\n", kTag, static_cast<unsigned>(channel), err);
+  }
+  // 切り替え前に受けたフレームは捨てる
+  beaconRing_.discardAll();
+  frameRing_.discardAll();
+
+  DwellAccum acc;
+  const int64_t start = esp_timer_get_time();
+  const int64_t end = start + static_cast<int64_t>(dwellMs) * 1000;
+  while (esp_timer_get_time() < end) {
+    if (paused_.load()) return false;
+    drain(channel, acc);
+    vTaskDelay(pdMS_TO_TICKS(kDrainIntervalMs));
+  }
+  drain(channel, acc);
+  acc.dwellUs = static_cast<uint32_t>(esp_timer_get_time() - start);
+
+  const size_t i = channel - params::kMinChannel;
+  history_[i].push(acc);
+  metrics_[i] = computeMetrics(history_[i]);
+  return true;
+}
+
+void SnifferCollector::drain(uint8_t channel, DwellAccum& acc) {
+  size_t handled = 0;
+  while (handled < kMaxDrainPerCall) {
+    const BeaconSlot* s = beaconRing_.front();
+    if (s == nullptr) break;
+    handleFrame(s->meta, s->data, channel, acc);
+    handleBeacon(s->meta, s->data, channel);
+    beaconRing_.pop();
+    ++handled;
+  }
+  while (handled < kMaxDrainPerCall) {
+    const FrameSlot* s = frameRing_.front();
+    if (s == nullptr) break;
+    handleFrame(s->meta, s->data, channel, acc);
+    frameRing_.pop();
+    ++handled;
+  }
+}
+
+void SnifferCollector::handleFrame(const RxMeta& meta, const uint8_t* data, uint8_t channel,
+                                   DwellAccum& acc) {
+  if (meta.channel != channel) return;  // 前の ch で受けたもの
+  const FrameHeader header = parseFrameHeader(data, meta.copied);
+  RxRate rate;
+  rate.sigMode = meta.sigMode;
+  rate.rate = meta.rate;
+  rate.mcs = meta.mcs;
+  rate.cwb40 = meta.cwb40;
+  rate.sgi = meta.sgi;
+  addFrame(acc, header, meta.length, airtimeUs(rate, meta.length), meta.noise);
+}
+
+void SnifferCollector::handleBeacon(const RxMeta& meta, const uint8_t* data, uint8_t channel) {
+  if (meta.channel != channel) return;
+  ApInfo ap;
+  if (!parseBeacon(data, meta.copied, ap)) return;
+  if (ap.channel == 0) ap.channel = channel;
+  if (!inRange(ap.channel)) return;
+  ap.rssi = meta.rssi;
+  // 隣の ch から漏れて聞こえたビーコンでは RSSI を更新しない
+  upsertAp(table_, ap, round_, ap.channel == channel);
+
+#ifdef AIRSCOPE_DUMP_BEACON
+  // fixtures 用：ch ごとに 1 つだけ、MAC・SSID・機器情報を消してから 16 進で出す
+  const size_t i = channel - params::kMinChannel;
+  if (!dumped_[i]) {
+    dumped_[i] = true;
+    uint8_t copy[params::kBeaconCopyBytes];
+    std::memcpy(copy, data, meta.copied);
+    if (anonymizeBeacon(copy, meta.copied, static_cast<uint8_t>(channel))) {
+      Serial.printf("[DUMP] ch=%u len=%u copied=%u rssi=%d\n", static_cast<unsigned>(channel),
+                    static_cast<unsigned>(meta.length), static_cast<unsigned>(meta.copied), meta.rssi);
+      for (size_t k = 0; k < meta.copied; ++k) {
+        Serial.printf("%02x%s", copy[k], (k % 32 == 31 || k + 1 == meta.copied) ? "\n" : "");
+      }
+    }
+  }
+#endif
+}
+
+void SnifferCollector::publish(uint8_t channel) {
+  computeChannelScores(table_, scores_);
+  for (size_t i = 0; i < params::kChannelCount; ++i) {
+    metrics_[i].bssLoadPct = channelBssLoadPct(table_, static_cast<uint8_t>(i + params::kMinChannel));
+  }
+  store_->updateSniffer(table_, scores_, metrics_, completedRounds_, channel,
+                        static_cast<uint16_t>(activeDwellMs_), droppedFrames(), millis());
+}
+
+void SnifferCollector::finishRound() {
+  expireAps(table_, round_);
+  ++round_;
+  ++completedRounds_;
+
+  float totalPps = 0.0f;
+  for (const ChannelMetrics& m : metrics_) totalPps += m.packetsPerSec;
+  // SSID や MAC はログに出さない
+  Serial.printf("[%s] 周回 #%u APs=%u 合計 %.0f pkt/s 捨てた数 %u\n", kTag,
+                static_cast<unsigned>(completedRounds_), static_cast<unsigned>(table_.count), totalPps,
+                static_cast<unsigned>(droppedFrames()));
+}
+
+void SnifferCollector::resetHistory() {
+  for (ChannelHistory& h : history_) h.clear();
+  for (ChannelMetrics& m : metrics_) m = ChannelMetrics{};
+}
+
+}  // namespace airscope

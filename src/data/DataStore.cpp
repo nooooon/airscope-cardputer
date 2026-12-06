@@ -18,6 +18,22 @@ void DataStore::update(const ApTable& table, const ChannelScores& scores, uint32
   xSemaphoreGive(mutex_);
 }
 
+void DataStore::updateSniffer(const ApTable& table, const ChannelScores& scores,
+                              const ChannelMetrics* metrics, uint32_t rounds, uint8_t currentChannel,
+                              uint16_t dwellMs, uint32_t droppedFrames, uint32_t nowMs) {
+  xSemaphoreTake(mutex_, portMAX_DELAY);
+  data_.table = table;
+  data_.scores = scores;
+  for (size_t i = 0; i < params::kChannelCount; ++i) data_.metrics[i] = metrics[i];
+  data_.scanCount = rounds;
+  data_.lastScanFound = table.count;
+  data_.lastScanMs = nowMs;
+  data_.currentChannel = currentChannel;
+  data_.dwellMs = dwellMs;
+  data_.droppedFrames = droppedFrames;
+  xSemaphoreGive(mutex_);
+}
+
 void DataStore::snapshot(Snapshot& out) const {
   xSemaphoreTake(mutex_, portMAX_DELAY);
   out = data_;

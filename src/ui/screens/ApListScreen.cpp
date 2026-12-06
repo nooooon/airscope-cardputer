@@ -18,7 +18,7 @@ constexpr int kDbmRight = 136;
 constexpr int kBarX = 140;
 constexpr int kBarWidth = 30;
 constexpr int kSecX = 175;
-constexpr int kStdX = 232;
+constexpr int kStdX = 224;  // "ax" が右端のスクロール表示に重ならない位置
 }  // namespace
 
 void ApListScreen::onKey(KeyAction action) {

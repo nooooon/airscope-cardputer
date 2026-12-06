@@ -1,7 +1,11 @@
 // 起動とタスク生成のみを行う。
 #include <M5Cardputer.h>
 
+#ifdef AIRSCOPE_USE_SCAN_COLLECTOR
 #include "collect/ScanCollector.h"
+#else
+#include "collect/SnifferCollector.h"
+#endif
 #include "data/DataStore.h"
 #include "ui/ScreenManager.h"
 #include "ui/theme.h"
@@ -16,7 +20,11 @@ airscope::ScreenManager* gScreenManager = nullptr;
 
 // 大きいので静的領域に置く
 airscope::DataStore gStore;
-airscope::ScanCollector gCollector;
+#ifdef AIRSCOPE_USE_SCAN_COLLECTOR
+airscope::ScanCollector gCollector;  // P1：パッシブスキャン（比較・切り分け用）
+#else
+airscope::SnifferCollector gCollector;  // P2：巡回受信
+#endif
 
 // UI タスク（Core 1）：キー入力と描画を一定周期で行う
 void uiTask(void*) {

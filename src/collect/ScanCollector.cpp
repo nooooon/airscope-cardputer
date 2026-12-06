@@ -1,10 +1,10 @@
 #include "ScanCollector.h"
 
 #include <Arduino.h>
-#include <esp_netif.h>
 
 #include <cstring>
 
+#include "collect/WifiInit.h"
 #include "core/ap_table.h"
 #include "data/DataStore.h"
 
@@ -57,8 +57,6 @@ void convert(const wifi_ap_record_t& r, ApInfo& out) {
   out.phyN = r.phy_11n;
 }
 
-bool okOrAlready(esp_err_t err) { return err == ESP_OK || err == ESP_ERR_INVALID_STATE; }
-
 }  // namespace
 
 bool ScanCollector::begin(DataStore& store) {
@@ -77,49 +75,11 @@ bool ScanCollector::begin(DataStore& store) {
 }
 
 bool ScanCollector::initWifi() {
-  if (!okOrAlready(esp_netif_init()) || !okOrAlready(esp_event_loop_create_default())) {
-    Serial.println("[SCAN] ネットワーク初期化に失敗");
-    return false;
-  }
-  wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-  esp_err_t err = esp_wifi_init(&cfg);
-  if (err != ESP_OK) {
-    Serial.printf("[SCAN] esp_wifi_init 失敗: %d\n", err);
-    return false;
-  }
-  err = esp_wifi_set_storage(WIFI_STORAGE_RAM);
-  if (err != ESP_OK) {
-    Serial.printf("[SCAN] 保存先の設定に失敗: %d\n", err);
-    return false;
-  }
-  err = esp_wifi_set_mode(WIFI_MODE_STA);
-  if (err != ESP_OK) {
-    Serial.printf("[SCAN] STA モードの設定に失敗: %d\n", err);
-    return false;
-  }
-
-  // 国設定：日本（ch1〜13）
-  wifi_country_t country = {};
-  country.cc[0] = 'J';
-  country.cc[1] = 'P';
-  country.cc[2] = ' ';
-  country.schan = params::kMinChannel;
-  country.nchan = params::kChannelCount;
-  country.policy = WIFI_COUNTRY_POLICY_MANUAL;
-  err = esp_wifi_set_country(&country);
-  if (err != ESP_OK) {
-    Serial.printf("[SCAN] 国設定に失敗: %d\n", err);
-    return false;
-  }
-
-  err = esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_SCAN_DONE, &ScanCollector::onScanDone, this);
+  if (!initWifiStation("SCAN")) return false;
+  const esp_err_t err =
+      esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_SCAN_DONE, &ScanCollector::onScanDone, this);
   if (err != ESP_OK) {
     Serial.printf("[SCAN] イベント登録に失敗: %d\n", err);
-    return false;
-  }
-  err = esp_wifi_start();
-  if (err != ESP_OK) {
-    Serial.printf("[SCAN] esp_wifi_start 失敗: %d\n", err);
     return false;
   }
   return true;
