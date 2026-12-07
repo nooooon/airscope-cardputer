@@ -29,10 +29,10 @@ void OverviewScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
     const int cx = slotX + kSlotWidth / 2;
 
     // 棒（スコア 0 でも AP がいれば 1px は見せる）
-    int h = s.normalized[i] * maxBarHeight / params::kScoreMax;
+    int h = s.score[i] * maxBarHeight / params::kScoreMax;
     if (h == 0 && s.raw[i] > 0.0f) h = 1;
     if (h > 0) {
-      canvas.fillRect(barX, kBarBottom - h + 1, kBarWidth, h, theme::colorForScore(s.normalized[i]));
+      canvas.fillRect(barX, kBarBottom - h + 1, kBarWidth, h, theme::colorForScore(s.score[i]));
     }
 
     // 推奨 ch を白枠で囲む

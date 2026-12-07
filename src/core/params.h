@@ -17,14 +17,16 @@ constexpr size_t kChannelCount = kMaxChannel - kMinChannel + 1;
 constexpr float kOverlapWeights[] = {1.0f, 0.75f, 0.5f, 0.25f};
 constexpr int kOverlapWeightCount = sizeof(kOverlapWeights) / sizeof(kOverlapWeights[0]);
 
-// RSSI を線形の強さに直す式 10^((RSSI + kRssiOffsetDb) / kRssiDivisor)
-constexpr float kRssiOffsetDb = 100.0f;
-constexpr float kRssiDivisor = 20.0f;
+// AP 1 台の強さ：kStrengthZeroDbm で 0、kStrengthFullDbm 以上で 1、その間は dB の直線
+constexpr float kStrengthZeroDbm = -90.0f;
+constexpr float kStrengthFullDbm = -50.0f;
+// 強い AP がこの台数分（強さの合計）で混雑スコア 100（頭打ち）
+constexpr float kScoreFullAps = 3.0f;
 
 // 40MHz 幅の AP のセカンダリ ch は primary から ±4ch
 constexpr int kSecondaryChannelOffset = 4;
 
-// 正規化したスコアの最大値
+// 混雑スコア・判定スコアの最大値
 constexpr uint8_t kScoreMax = 100;
 
 // AP テーブル
