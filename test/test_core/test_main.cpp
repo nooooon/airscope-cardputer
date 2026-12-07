@@ -18,6 +18,9 @@ void runReportTests();
 void runStationTests();
 void runApTrafficTests();
 void runHistoryTests();
+void runHardeningParserTests();
+void runHardeningLogicTests();
+void runFuzzTests();
 
 void setUp() {}
 void tearDown() {}
@@ -41,5 +44,8 @@ int main(int, char**) {
   runApTrafficTests();
   runHistoryTests();
   runRingBufferTests();
+  runHardeningParserTests();
+  runHardeningLogicTests();
+  runFuzzTests();
   return UNITY_END();
 }
