@@ -114,18 +114,23 @@ void computeReport(const ChannelScores& scores, const ChannelMetrics* metrics, c
     if (gap <= params::kPreferMarginScore) out.recommended = preferred;
   }
 
-  // 避ける ch：判定スコアが kAvoidMinScore 以上の ch を高い順に
+  // 避ける ch：判定スコアが kAvoidMinScore 以上で推奨 ch より高い ch を、高い順に（同点なら小さい ch から）
+  const uint8_t recommendedScore = out.channels[out.recommended - params::kMinChannel].score;
   for (size_t n = 0; n < params::kMaxAvoidChannels; ++n) {
     uint8_t worst = 0;
     for (uint8_t ch = params::kMinChannel; ch <= params::kMaxChannel; ++ch) {
       const ChannelJudgement& j = out.channels[ch - params::kMinChannel];
-      if (ch == out.recommended || j.score < params::kAvoidMinScore) continue;
+      if (j.score < params::kAvoidMinScore || j.score <= recommendedScore) continue;
       bool taken = false;
       for (uint8_t k = 0; k < out.avoidCount; ++k) {
         if (out.avoid[k] == ch) taken = true;
       }
       if (taken) continue;
-      if (worst == 0 || better(out, worst, ch)) worst = ch;
+      // ch は小さい方から見るので、同点なら先に見た（小さい）ch が残る
+      if (worst == 0 || out.channels[ch - params::kMinChannel].score >
+                            out.channels[worst - params::kMinChannel].score) {
+        worst = ch;
+      }
     }
     if (worst == 0) break;
     out.avoid[out.avoidCount++] = worst;
