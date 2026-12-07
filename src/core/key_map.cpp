@@ -18,6 +18,7 @@ KeyEvent mapKey(char c) {
     case ' ': ev.action = KeyAction::TogglePause; break;
     case 'f': ev.action = KeyAction::Finder; break;
     case 'b': ev.action = KeyAction::Ble; break;
+    case 'h': ev.action = KeyAction::Help; break;
     default: break;
   }
   return ev;

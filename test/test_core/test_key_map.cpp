@@ -41,6 +41,16 @@ static void test_finder_and_ble() {
                     static_cast<int>(airscope::mapKeyPress('f', 0, false).action));
 }
 
+static void test_help() {
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::Help), static_cast<int>(mapKey('h').action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::None), static_cast<int>(mapKey('H').action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::Help),
+                    static_cast<int>(airscope::mapKeyPress('h', 0, false).action));
+  // Fn を押しながらの h は使わない
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::None),
+                    static_cast<int>(airscope::mapKeyPress('h', 'h', true).action));
+}
+
 static void test_other_keys_are_none() {
   // s（SD ログ）は外したので割り当てない
   const char keys[] = {'a', 's', 'Q', '\n', '\0', '-'};
@@ -151,5 +161,6 @@ void runKeyMapTests() {
   RUN_TEST(test_cursor_keys);
   RUN_TEST(test_back_and_pause);
   RUN_TEST(test_finder_and_ble);
+  RUN_TEST(test_help);
   RUN_TEST(test_other_keys_are_none);
 }

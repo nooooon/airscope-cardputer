@@ -99,6 +99,7 @@ src/
     theme.h           # 色・フォント・閾値
     HelpOverlay.*     # P5：h キーの操作ヘルプ（今の画面の上に重ねて描く）
     help_text.h       # P5：ヘルプの文言（画面ごとと共通）
+    ScreenIds.h       # 画面の並び（画面の表とヘルプの文言で共通）
     text_util.*       # 幅に収まるところで切る文字列ユーティリティ
     FinderTarget.h    # AP 一覧から AP 探索に渡す対象
   ble/                # P4：BLE の受動スキャン（BleScanner。GAP コールバック→リング→解析タスク）

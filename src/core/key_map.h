@@ -18,6 +18,7 @@ enum class KeyAction : uint8_t {
   TogglePause,
   Finder,  // f：AP 探索（AP 一覧で選んでいる AP）
   Ble,     // b：BLE 画面
+  Help,    // h：操作ヘルプの表示／閉じる
 };
 
 struct KeyEvent {
