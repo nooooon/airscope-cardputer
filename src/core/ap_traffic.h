@@ -18,6 +18,9 @@ void accountDataFrame(ApTable& table, StationTable& stations, const FrameHeader&
 // ch の滞在が終わったときに呼ぶ。その ch の AP の滞在中の数を指数移動平均に入れて、0 に戻す。
 void finishApDwell(ApTable& table, uint8_t channel, uint32_t dwellUs);
 
+// 滞在中の数を平均に入れずに捨てる（滞在を始めるとき。一時停止で中断した滞在の分を残さない）
+void discardApDwell(ApTable& table);
+
 // 各 AP の端末数を端末の表から入れ直す
 void updateStationCounts(ApTable& table, const StationTable& stations);
 

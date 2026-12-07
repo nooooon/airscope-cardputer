@@ -163,9 +163,10 @@ bool SnifferCollector::dwellOn(uint8_t channel, uint32_t dwellMs) {
     Serial.printf("[%s] ch%u への切り替えに失敗: %d\n", kTag, static_cast<unsigned>(channel), err);
   }
   store_->setCurrentChannel(channel);
-  // 切り替え前に受けたフレームは捨てる
+  // 切り替え前に受けたフレームと、一時停止で中断した滞在の数は捨てる
   beaconRing_.discardAll();
   frameRing_.discardAll();
+  discardApDwell(table_);
 
   DwellAccum acc;
   const int64_t start = esp_timer_get_time();

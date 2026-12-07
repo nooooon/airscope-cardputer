@@ -28,6 +28,7 @@ struct ChannelJudgement {
   uint8_t score = 0;      // 判定スコア 0〜100
   uint8_t scanScore = 0;  // 混雑スコア 0〜100
   uint8_t apCount = 0;    // その ch（primary）の AP 数
+  uint8_t overlapApCount = 0;  // その ch に重なる AP の数（「強い AP が多い」の台数）
   bool hasUtil = false;
   float utilPct = 0.0f;   // 判定に使った利用率（観測と予約の大きい方）
   bool utilFromReserved = false;  // 予約（Duration 推定）の方が大きかった

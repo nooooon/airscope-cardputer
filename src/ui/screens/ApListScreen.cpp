@@ -102,21 +102,25 @@ void ApListScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
 
 void ApListScreen::drawDetail(M5Canvas& canvas, int top, const Snapshot& data, size_t n) {
   // ;/. で動かしたときは一覧と同じように選び直す。そうでなければ同じ AP を探す
-  if (movedByKey_) {
+  int found = -1;
+  if (n == 0) {
+    movedByKey_ = false;  // AP が 1 台も無い：消えた AP の情報を出さない
+  } else if (movedByKey_) {
     updateSelection(data, n);
+    found = selected_;
   } else {
-    const int found = findSelected(data, n);
-    if (found < 0) {
-      canvas.setFont(theme::fontJa());
-      canvas.setTextDatum(middle_center);
-      canvas.setTextColor(theme::kTextDim);
-      canvas.drawString("このAPは見えなくなりました", theme::kScreenWidth / 2, (top + theme::kScreenHeight) / 2 - 8);
-      canvas.setFont(theme::fontJaSmall());
-      canvas.drawString("` で一覧に戻る", theme::kScreenWidth / 2, (top + theme::kScreenHeight) / 2 + 10);
-      return;
-    }
-    selected_ = found;
+    found = findSelected(data, n);
   }
+  if (found < 0) {
+    canvas.setFont(theme::fontJa());
+    canvas.setTextDatum(middle_center);
+    canvas.setTextColor(theme::kTextDim);
+    canvas.drawString("このAPは見えなくなりました", theme::kScreenWidth / 2, (top + theme::kScreenHeight) / 2 - 8);
+    canvas.setFont(theme::fontJaSmall());
+    canvas.drawString("` で一覧に戻る", theme::kScreenWidth / 2, (top + theme::kScreenHeight) / 2 + 10);
+    return;
+  }
+  selected_ = found;
   const ApInfo& ap = data.table.aps[order_[selected_]];
   char text[64];
   char fitted[64];

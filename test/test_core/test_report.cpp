@@ -118,8 +118,10 @@ static void test_reasons_and_warnings() {
   bOnly.phyB = true;
   t.aps[t.count++] = bOnly;
 
+  ChannelScores sc = scoresOf(s);
+  sc.overlapCount[3] = 4;  // ch4 が primary の AP は 1 台でも、重なるのは 4 台
   Report r;
-  computeReport(scoresOf(s), m, t, r);
+  computeReport(sc, m, t, r);
   const uint16_t ch4 = r.channels[3].reasons;
   TEST_ASSERT_TRUE(ch4 & kReasonStrongAps);
   TEST_ASSERT_TRUE(ch4 & kReasonHighUtil);
@@ -128,6 +130,7 @@ static void test_reasons_and_warnings() {
   TEST_ASSERT_TRUE(ch4 & kReasonLegacy11b);
   TEST_ASSERT_TRUE(ch4 & kReasonBeaconHeavy);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 7.5f, r.channels[3].noiseDiffDb);
+  TEST_ASSERT_EQUAL_UINT8(4, r.channels[3].overlapApCount);  // 「強い AP が多い」の台数
   TEST_ASSERT_EQUAL_UINT16(kReasonLegacy11b, r.channels[7].reasons);  // 11b だけの AP
   TEST_ASSERT_EQUAL_UINT16(0, r.channels[0].reasons);
   TEST_ASSERT_EQUAL_UINT16(kWarningMask, r.warnings);

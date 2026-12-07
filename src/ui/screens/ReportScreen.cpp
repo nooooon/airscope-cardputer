@@ -43,7 +43,7 @@ void describeReasons(const ChannelJudgement& j, char* out, size_t size) {
   out[0] = '\0';
   const char* sep = "";
   if (j.reasons & kReasonStrongAps) {
-    append(out, size, "%s強いAP多(%u台)", sep, static_cast<unsigned>(j.apCount));
+    append(out, size, "%s重なるAP多(%u台)", sep, static_cast<unsigned>(j.overlapApCount));
     sep = "・";
   }
   if (j.reasons & kReasonHighUtil) {
@@ -161,7 +161,8 @@ void ReportScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
   build(data);
 
   // 下まで見えたらそれ以上スクロールしない
-  const int areaHeight = theme::kScreenHeight - top - 1;
+  const int firstY = top + 2;
+  const int areaHeight = theme::kScreenHeight - firstY;
   int maxScroll = 0;
   {
     int h = 0;
@@ -176,12 +177,12 @@ void ReportScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
   if (scroll_ > maxScroll) scroll_ = maxScroll;
 
   char fitted[kLineBytes];
-  int y = top + 2;
+  int y = firstY;
   canvas.setTextDatum(top_left);
   for (int i = scroll_; i < lineCount_; ++i) {
     const Line& line = lines_[i];
     const int h = line.large ? kLargeHeight : kSmallHeight;
-    if (y + h > theme::kScreenHeight + 2) break;
+    if (y + h > theme::kScreenHeight) break;  // 行の下が切れるなら描かない
     canvas.setFont(line.large ? theme::fontJa() : theme::fontJaSmall());
     canvas.setTextColor(line.color);
     const int x = line.large ? kTextX : kIndentX;

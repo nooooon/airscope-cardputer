@@ -16,6 +16,8 @@ constexpr int kFooterY = 128;           // 下段の文字の中心
 
 void OverviewScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
   const ChannelScores& s = data.scores;
+  // AP が無ければ推奨は出さない（巡回受信では利用率だけで総合判定の推奨 ch が出るため）
+  const uint8_t recommended = s.recommended == 0 ? 0 : data.report.recommended;
   const int barTop = top + kCountLabelHeight + 4;
   const int maxBarHeight = kBarBottom - barTop;
 
@@ -36,7 +38,7 @@ void OverviewScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
     }
 
     // 推奨 ch を白枠で囲む
-    if (ch == data.report.recommended) {
+    if (ch == recommended) {
       canvas.drawRect(slotX, barTop - 1, kSlotWidth, kBarBottom - barTop + 3, theme::kHighlight);
     }
 
@@ -48,7 +50,7 @@ void OverviewScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
       canvas.drawNumber(s.apCount[i], cx, top + 2);
     }
     // ch 番号
-    canvas.setTextColor(ch == data.report.recommended ? theme::kHighlight : theme::kText);
+    canvas.setTextColor(ch == recommended ? theme::kHighlight : theme::kText);
     canvas.drawNumber(ch, cx, kChLabelY);
   }
 
@@ -56,10 +58,10 @@ void OverviewScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
   char line[64];
   if (data.scanCount == 0) {
     snprintf(line, sizeof(line), "スキャン中…");
-  } else if (data.report.recommended == 0) {
+  } else if (recommended == 0) {
     snprintf(line, sizeof(line), "APなし  #%u", static_cast<unsigned>(data.scanCount));
   } else {
-    snprintf(line, sizeof(line), "推奨 ch%u   AP %u台   #%u", static_cast<unsigned>(data.report.recommended),
+    snprintf(line, sizeof(line), "推奨 ch%u   AP %u台   #%u", static_cast<unsigned>(recommended),
              static_cast<unsigned>(data.table.count), static_cast<unsigned>(data.scanCount));
   }
   canvas.setFont(theme::fontJa());

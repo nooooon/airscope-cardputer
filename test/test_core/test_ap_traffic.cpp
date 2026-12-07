@@ -90,6 +90,24 @@ static void test_moving_average() {
   TEST_ASSERT_EQUAL_FLOAT(before, gTable.aps[1].traffic.bytesPerSec);
 }
 
+// 一時停止で中断した滞在の数は、次の滞在を始めるときに捨てる（平均に入れない）
+static void test_discard_dwell() {
+  reset();
+  const uint8_t* ap1 = gTable.aps[0].bssid;
+  accountDataFrame(gTable, gStations, dataFrame(ap1, kSta1, true, false, true), 1000, 6, 1);
+  discardApDwell(gTable);
+  const ApTraffic& t = gTable.aps[0].traffic;
+  TEST_ASSERT_EQUAL_UINT32(0, t.dwellBytes);
+  TEST_ASSERT_EQUAL_UINT32(0, t.dwellFrames);
+  TEST_ASSERT_EQUAL_UINT32(0, t.dwellRetries);
+  TEST_ASSERT_FALSE(t.measured);
+  // やり直した滞在の分だけが平均に入る
+  accountDataFrame(gTable, gStations, dataFrame(ap1, kSta1, true, false, false), 500, 6, 1);
+  finishApDwell(gTable, 6, 250000);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 2000.0f, t.bytesPerSec);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 4.0f, t.framesPerSec);
+}
+
 static void test_retry_needs_samples() {
   ApTraffic t;
   float retry = 0.0f;
@@ -115,6 +133,7 @@ void runApTrafficTests() {
   RUN_TEST(test_direction_and_channel);
   RUN_TEST(test_unknown_ap_ignored);
   RUN_TEST(test_moving_average);
+  RUN_TEST(test_discard_dwell);
   RUN_TEST(test_retry_needs_samples);
   RUN_TEST(test_upsert_keeps_traffic);
 }

@@ -10,6 +10,7 @@ namespace airscope {
 class ApListScreen : public Screen {
  public:
   const char* name() const override { return "AP一覧"; }
+  void onEnter() override { detail_ = false; }  // 画面に戻ったら一覧から
   void onKey(KeyAction action) override;
   void draw(M5Canvas& canvas, int top, const Snapshot& data) override;
 

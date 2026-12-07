@@ -13,3 +13,6 @@
 # Editor
 *.swp
 .idea/
+
+# シリアルの記録（手元で取ったもの）
+serial.log

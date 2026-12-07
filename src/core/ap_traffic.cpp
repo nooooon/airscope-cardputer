@@ -54,6 +54,15 @@ void finishApDwell(ApTable& table, uint8_t channel, uint32_t dwellUs) {
   }
 }
 
+void discardApDwell(ApTable& table) {
+  for (uint8_t i = 0; i < table.count; ++i) {
+    ApTraffic& t = table.aps[i].traffic;
+    t.dwellBytes = 0;
+    t.dwellFrames = 0;
+    t.dwellRetries = 0;
+  }
+}
+
 void updateStationCounts(ApTable& table, const StationTable& stations) {
   for (uint8_t i = 0; i < table.count; ++i) {
     const uint16_t n = countStations(stations, table.aps[i].bssid);

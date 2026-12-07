@@ -28,6 +28,7 @@ void judgeChannel(const ChannelScores& scores, const ChannelMetrics* metrics, co
   const uint8_t ch = static_cast<uint8_t>(i + params::kMinChannel);
   j.scanScore = scores.score[i];
   j.apCount = scores.apCount[i];
+  j.overlapApCount = scores.overlapCount[i];
 
   float weighted = params::kJudgeWeightScan * j.scanScore;
   float weights = params::kJudgeWeightScan;

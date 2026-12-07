@@ -26,8 +26,10 @@ void addFrame(DwellAccum& acc, const FrameHeader& header, const RxFrameInfo& inf
     ++acc.dataFrames;
     if (header.retry) ++acc.dataRetries;
     // 端末 → AP（ToDS）のデータが 11b のレートなら、11b の端末がいる。
-    // Null（省電力の通知など）は 11n の端末も低いレートで送るので数えない
-    if (info.is11bRate && header.toDs && !header.fromDs && !isNullData(header)) ++acc.legacy11bFrames;
+    // 11n の端末も Null・EAPOL・再送を低いレートで送るので、QoS なしの Data（再送でない）だけ数える
+    if (info.is11bRate && header.toDs && !header.fromDs && isPlainData(header) && !header.retry) {
+      ++acc.legacy11bFrames;
+    }
   }
   if (header.type == FrameType::Management && header.subtype == subtype::kBeacon) {
     acc.beaconAirtimeUs += airtimeUs;

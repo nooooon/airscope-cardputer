@@ -45,6 +45,15 @@ static void test_absolute_score() {
   computeChannelScores(gTable, s);
   TEST_ASSERT_EQUAL_UINT8(100, s.score[6 - 1]);  // 3.75 台分 → 頭打ち
   TEST_ASSERT_EQUAL_UINT8(94, s.score[5 - 1]);   // 3.75 × 0.75 = 2.8125 → 93.75
+  TEST_ASSERT_EQUAL_UINT8(4, s.overlapCount[5 - 1]);  // ch5 が primary の AP は 0 台だが、重なるのは 4 台
+  TEST_ASSERT_EQUAL_UINT8(0, s.apCount[5 - 1]);
+
+  // -90dBm 以下の AP は強さ 0 なので重なる数に入れない
+  ApInfo weak[] = {makeAp(1, 6, -95)};
+  setAps(weak, 1);
+  computeChannelScores(gTable, s);
+  TEST_ASSERT_EQUAL_UINT8(1, s.apCount[6 - 1]);
+  TEST_ASSERT_EQUAL_UINT8(0, s.overlapCount[6 - 1]);
 }
 
 static void test_single_ap_spreads_by_weight() {
@@ -63,6 +72,13 @@ static void test_single_ap_spreads_by_weight() {
   TEST_ASSERT_EQUAL_UINT8(25, s.score[5 - 1]);
   TEST_ASSERT_EQUAL_UINT8(0, s.score[1 - 1]);
   TEST_ASSERT_EQUAL_UINT8(1, s.apCount[6 - 1]);
+  TEST_ASSERT_EQUAL_UINT8(0, s.apCount[5 - 1]);
+  // 重なる AP の数：ch3〜9 に効く（差 4 以上の ch2・ch10 には効かない）
+  TEST_ASSERT_EQUAL_UINT8(1, s.overlapCount[5 - 1]);
+  TEST_ASSERT_EQUAL_UINT8(1, s.overlapCount[3 - 1]);
+  TEST_ASSERT_EQUAL_UINT8(1, s.overlapCount[9 - 1]);
+  TEST_ASSERT_EQUAL_UINT8(0, s.overlapCount[2 - 1]);
+  TEST_ASSERT_EQUAL_UINT8(0, s.overlapCount[10 - 1]);
   // 0 の ch が複数ある → 最も小さい ch1
   TEST_ASSERT_EQUAL_UINT8(1, s.recommended);
 }
@@ -79,6 +95,10 @@ static void test_40mhz_adds_secondary() {
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.25f, s.raw[8 - 1]);
   TEST_ASSERT_EQUAL_UINT8(1, s.apCount[1 - 1]);
   TEST_ASSERT_EQUAL_UINT8(0, s.apCount[5 - 1]);
+  // primary と secondary の両方が効く ch でも 1 台と数える。secondary の先（ch8）にも効く
+  TEST_ASSERT_EQUAL_UINT8(1, s.overlapCount[3 - 1]);
+  TEST_ASSERT_EQUAL_UINT8(1, s.overlapCount[8 - 1]);
+  TEST_ASSERT_EQUAL_UINT8(0, s.overlapCount[9 - 1]);
   TEST_ASSERT_EQUAL(5, secondaryChannel(1, SecondChannel::Above));
   TEST_ASSERT_EQUAL(9, secondaryChannel(13, SecondChannel::Below));
   TEST_ASSERT_EQUAL(0, secondaryChannel(6, SecondChannel::None));

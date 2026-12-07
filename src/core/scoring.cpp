@@ -9,9 +9,12 @@ namespace {
 
 bool inRange(int ch) { return ch >= params::kMinChannel && ch <= params::kMaxChannel; }
 
-void addContribution(float* raw, int centerCh, float strength) {
+// AP 1 台分を足す。touched には、この AP が効いた ch に印を付ける
+void addContribution(float* raw, bool* touched, int centerCh, float strength) {
   for (int c = params::kMinChannel; c <= params::kMaxChannel; ++c) {
-    raw[c - params::kMinChannel] += overlapWeight(std::abs(c - centerCh)) * strength;
+    const float v = overlapWeight(std::abs(c - centerCh)) * strength;
+    raw[c - params::kMinChannel] += v;
+    if (v > 0.0f) touched[c - params::kMinChannel] = true;
   }
 }
 
@@ -50,9 +53,13 @@ void computeChannelScores(const ApTable& table, ChannelScores& out) {
     ++out.apCount[ap.channel - params::kMinChannel];
 
     const float strength = apStrength(ap.rssi);
-    addContribution(out.raw, ap.channel, strength);
+    bool touched[params::kChannelCount] = {};
+    addContribution(out.raw, touched, ap.channel, strength);
     if (ap.second != SecondChannel::None) {
-      addContribution(out.raw, secondaryChannel(ap.channel, ap.second), strength);
+      addContribution(out.raw, touched, secondaryChannel(ap.channel, ap.second), strength);
+    }
+    for (size_t c = 0; c < params::kChannelCount; ++c) {
+      if (touched[c] && out.overlapCount[c] < 255) ++out.overlapCount[c];
     }
   }
   if (apTotal == 0) return;

@@ -168,11 +168,17 @@ static void test_beacon_airtime_and_legacy_11b() {
   addFrame(acc, beacon, info(200, 100, 0, 0, true));  // ビーコンは 1Mbps でも 11b 端末ではない
   FrameHeader up = dataHeader(false);
   up.toDs = true;
-  addFrame(acc, up, info(100, 50, 0, 0, true));    // 端末 → AP、11b：数える
+  addFrame(acc, up, info(100, 50, 0, 0, true));    // 端末 → AP、QoS なしの Data、11b：数える
   addFrame(acc, up, info(100, 20, 0, 0, false));   // 端末 → AP、11g：数えない
   FrameHeader upNull = up;
   upNull.subtype = 4;                               // Null（省電力の通知）
   addFrame(acc, upNull, info(28, 300, 0, 0, true));  // 11b でも数えない
+  FrameHeader upQos = up;
+  upQos.subtype = 8;                                // QoS Data（11n の端末の EAPOL・DHCP など）
+  addFrame(acc, upQos, info(130, 1100, 0, 0, true));  // 11b でも数えない
+  FrameHeader upRetry = up;
+  upRetry.retry = true;                             // 再送でレートを落とした
+  addFrame(acc, upRetry, info(100, 900, 0, 0, true));  // 11b でも数えない
   FrameHeader down = dataHeader(false);
   down.fromDs = true;
   addFrame(acc, down, info(100, 50, 0, 0, true));  // AP → 端末：数えない
