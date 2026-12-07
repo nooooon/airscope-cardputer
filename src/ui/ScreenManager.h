@@ -35,6 +35,7 @@ class ScreenManager {
   M5Canvas canvas_;
   Snapshot snapshot_;  // UI が読むのはこのコピーだけ
   uint8_t current_ = 0;
+  uint8_t previous_ = 0;  // 数字キー以外の画面（AP 探索・BLE）から ` で戻る先
   KeyDebouncer keys_;  // 押された瞬間の検出（チャタリングを除く）
   int32_t batteryLevel_ = -1;  // 0〜100、取得できないときは負
   uint32_t lastBatteryPollMs_ = 0;

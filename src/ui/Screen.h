@@ -18,6 +18,9 @@ class Screen {
   // 画面に切り替わったときに呼ばれる
   virtual void onEnter() {}
 
+  // 別の画面に切り替わる直前に呼ばれる（後始末）
+  virtual void onLeave() {}
+
   // 画面切り替え・一時停止以外のキー操作
   virtual void onKey(KeyAction action) { (void)action; }
 

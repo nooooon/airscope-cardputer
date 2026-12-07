@@ -45,10 +45,15 @@ class SnifferCollector : public ICollector {
   bool isReady() const override { return ready_.load(); }
   void setPaused(bool paused) override { paused_.store(paused); }
   bool isPaused() const override { return paused_.load(); }
-  const char* modeLabel() const override { return "RX"; }
+  const char* modeLabel() const override { return finderWanted_.load() ? "FIND" : "RX"; }
   bool supportsDwell() const override { return true; }
   void setDwellMs(uint32_t ms) override;
   uint32_t dwellMs() const override { return requestedDwellMs_.load(); }
+  bool supportsFinder() const override { return true; }
+  void startFinder(const uint8_t* bssid, uint8_t channel) override;
+  void stopFinder() override;
+  bool suspendRadio() override;
+  void resumeRadio() override;
 
  private:
   using BeaconSlot = RxSlot<params::kBeaconCopyBytes>;
@@ -60,6 +65,9 @@ class SnifferCollector : public ICollector {
   static void taskEntry(void* arg);
   void run();
   bool setPromiscuous(bool on);
+  bool configurePromiscuous();
+  void syncFinder();
+  bool handleSuspend();
   bool dwellOn(uint8_t channel, uint32_t dwellMs);
   void drain(uint8_t channel, DwellAccum& acc);
   void handleFrame(const RxMeta& meta, const uint8_t* data, uint8_t channel, DwellAccum& acc);
@@ -78,6 +86,22 @@ class SnifferCollector : public ICollector {
   std::atomic<uint32_t> requestedDwellMs_{params::kDwellDefaultMs};
   uint32_t activeDwellMs_ = params::kDwellDefaultMs;
   bool promiscuousOn_ = false;
+
+  // AP 探索：UI が目標を書き（短いクリティカルセクション）、収集タスクが syncFinder で取り込む
+  portMUX_TYPE finderMux_ = portMUX_INITIALIZER_UNLOCKED;
+  std::atomic<bool> finderWanted_{false};
+  std::atomic<uint32_t> finderRequest_{0};  // 目標を変えるたびに増やす
+  uint8_t requestedBssid_[6] = {};
+  uint8_t requestedChannel_ = 0;
+  // 収集タスクだけが触る
+  bool finderActive_ = false;
+  uint32_t appliedFinderRequest_ = 0;
+  uint8_t finderBssid_[6] = {};  // RAM 上だけ（外に出さない）
+  uint8_t finderChannel_ = 0;
+
+  // BLE 画面の間は Wi-Fi を止める：UI が suspendWanted_ を立て、収集タスクが止めて radioOff_ を立てる
+  std::atomic<bool> suspendWanted_{false};
+  std::atomic<bool> radioOff_{false};
 
   // 受信コールバック（Wi-Fi タスク）→ 収集タスク
   RingBuffer<BeaconSlot, kBeaconSlots> beaconRing_;

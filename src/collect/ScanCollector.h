@@ -23,6 +23,8 @@ class ScanCollector : public ICollector {
   bool isPaused() const override { return paused_.load(); }
   bool isReady() const override { return ready_.load(); }
   const char* modeLabel() const override { return "SCAN"; }
+  bool suspendRadio() override;
+  void resumeRadio() override { suspendWanted_.store(false); }
 
  private:
   static void taskEntry(void* arg);
@@ -30,11 +32,15 @@ class ScanCollector : public ICollector {
   bool initWifi();
   void run();
   bool scanOnce(uint16_t& found);
+  bool handleSuspend();
 
   DataStore* store_ = nullptr;
   TaskHandle_t task_ = nullptr;
   std::atomic<bool> paused_{false};
   std::atomic<bool> ready_{false};
+  // BLE 画面の間は Wi-Fi を止める：UI が suspendWanted_ を立て、収集タスクが止めて radioOff_ を立てる
+  std::atomic<bool> suspendWanted_{false};
+  std::atomic<bool> radioOff_{false};
   // スキャン完了イベントの結果（0 が成功）。イベントハンドラが書き、収集タスクが読む
   std::atomic<uint32_t> lastScanStatus_{0};
   uint32_t scanIndex_ = 0;

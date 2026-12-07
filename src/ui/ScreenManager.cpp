@@ -4,6 +4,7 @@
 
 #include "ui/screens/AnalysisScreen.h"
 #include "ui/screens/ApListScreen.h"
+#include "ui/screens/FinderScreen.h"
 #include "ui/screens/OverlapScreen.h"
 #include "ui/screens/OverviewScreen.h"
 #include "ui/screens/ReportScreen.h"
@@ -24,16 +25,24 @@ AnalysisScreen gAnalysis;
 ReportScreen gReport;
 WaterfallScreen gWaterfall;
 
-// 数字キー 1〜7 に対応する画面
-Screen* const gScreens[kNumberKeyScreenCount] = {
-    &gOverview, &gOverlap, &gApList, &gTraffic, &gAnalysis, &gReport, &gWaterfall,
+FinderScreen gFinder;
+
+// 0〜6 が数字キー 1〜7 の画面、その後ろが文字キーの画面
+constexpr uint8_t kApListIndex = 2;
+constexpr uint8_t kFinderIndex = kNumberKeyScreenCount;
+constexpr uint8_t kScreenCount = kFinderIndex + 1;
+Screen* const gScreens[kScreenCount] = {
+    &gOverview, &gOverlap, &gApList, &gTraffic, &gAnalysis, &gReport, &gWaterfall, &gFinder,
 };
+// ステータスバーの左に出す、画面を開くキー
+constexpr char kScreenKeys[kScreenCount] = {'1', '2', '3', '4', '5', '6', '7', 'f'};
 
 }  // namespace
 
 ScreenManager::ScreenManager(M5GFX& display, DataStore& store, ICollector& collector)
     : display_(display), store_(store), collector_(collector), canvas_(&display) {
   gTraffic.setCollector(&collector_);
+  gFinder.setCollector(&collector_);
 }
 
 bool ScreenManager::begin() {
@@ -84,6 +93,22 @@ void ScreenManager::dispatch(const KeyEvent& ev) {
       Serial.printf("[UI] 計測を%s\n", paused ? "一時停止" : "再開");
       return;
     }
+    case KeyAction::Finder: {
+      // AP 一覧（一覧・詳細）で選んでいる AP を探す
+      FinderTarget target;
+      if (current_ == kApListIndex && gApList.finderTarget(target)) {
+        gFinder.setTarget(target);
+        switchTo(kFinderIndex);
+      }
+      return;
+    }
+    case KeyAction::Back:
+      if (current_ >= kNumberKeyScreenCount) {
+        switchTo(previous_);
+        return;
+      }
+      gScreens[current_]->onKey(ev.action);
+      return;
     default:
       gScreens[current_]->onKey(ev.action);
       return;
@@ -91,12 +116,14 @@ void ScreenManager::dispatch(const KeyEvent& ev) {
 }
 
 void ScreenManager::switchTo(uint8_t index) {
-  if (index >= kNumberKeyScreenCount || index == current_) {
+  if (index >= kScreenCount || index == current_) {
     return;
   }
+  gScreens[current_]->onLeave();
+  if (current_ < kNumberKeyScreenCount) previous_ = current_;
   current_ = index;
   gScreens[current_]->onEnter();
-  Serial.printf("[UI] 画面 %u に切り替え\n", static_cast<unsigned>(current_ + 1));
+  Serial.printf("[UI] 画面 %c に切り替え\n", kScreenKeys[current_]);
 }
 
 void ScreenManager::pollBattery() {
@@ -112,7 +139,8 @@ void ScreenManager::drawStatusBar() {
   canvas_.setTextDatum(middle_left);
   canvas_.setFont(theme::fontMono());
   canvas_.setTextColor(theme::kHighlight);
-  canvas_.drawNumber(current_ + 1, 3, h / 2);
+  const char key[2] = {kScreenKeys[current_], '\0'};
+  canvas_.drawString(key, 3, h / 2);
   canvas_.setFont(theme::fontJaSmall());
   canvas_.setTextColor(theme::kText);
   canvas_.drawString(gScreens[current_]->name(), 12, h / 2);

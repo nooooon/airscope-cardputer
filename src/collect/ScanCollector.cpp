@@ -16,6 +16,8 @@ constexpr uint32_t kTaskStackSize = 4096;
 constexpr UBaseType_t kTaskPriority = 2;
 constexpr BaseType_t kCollectCore = 0;
 constexpr uint32_t kPausePollMs = 100;
+constexpr uint32_t kSuspendWaitMs = 3000;  // BLE に譲るとき、Wi-Fi が止まるのを待つ上限
+constexpr uint32_t kSuspendPollMs = 10;
 // スキャン完了を待つ上限（全 ch の滞在時間＋余裕）
 constexpr uint32_t kScanTimeoutMs = params::kScanPassiveMsPerChannel * params::kChannelCount + 3000;
 
@@ -140,8 +142,45 @@ bool ScanCollector::scanOnce(uint16_t& found) {
   return true;
 }
 
+bool ScanCollector::suspendRadio() {
+  suspendWanted_.store(true);
+  esp_wifi_scan_stop();  // スキャン中なら打ち切る（完了イベントで収集タスクが起きる）
+  for (uint32_t waited = 0; waited < kSuspendWaitMs; waited += kSuspendPollMs) {
+    if (radioOff_.load()) return true;
+    vTaskDelay(pdMS_TO_TICKS(kSuspendPollMs));
+  }
+  return radioOff_.load();
+}
+
+// 収集タスク：BLE に譲るために Wi-Fi を止める／再開する。止めている間は true を返す
+bool ScanCollector::handleSuspend() {
+  if (suspendWanted_.load()) {
+    if (!radioOff_.load()) {
+      const esp_err_t err = esp_wifi_stop();
+      if (err != ESP_OK) Serial.printf("[SCAN] Wi-Fi の停止に失敗: %d\n", err);
+      Serial.println("[SCAN] BLE のために Wi-Fi を停止");
+      radioOff_.store(true);
+    }
+    return true;
+  }
+  if (radioOff_.load()) {
+    const esp_err_t err = esp_wifi_start();
+    if (err != ESP_OK) {
+      Serial.printf("[SCAN] Wi-Fi の再開に失敗: %d\n", err);
+      return true;
+    }
+    radioOff_.store(false);
+    Serial.println("[SCAN] Wi-Fi を再開");
+  }
+  return false;
+}
+
 void ScanCollector::run() {
   for (;;) {
+    if (handleSuspend()) {
+      vTaskDelay(pdMS_TO_TICKS(kPausePollMs));
+      continue;
+    }
     if (paused_.load()) {
       vTaskDelay(pdMS_TO_TICKS(kPausePollMs));
       continue;

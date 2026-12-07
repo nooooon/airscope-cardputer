@@ -54,6 +54,18 @@ void DataStore::setSnifferDwell(uint16_t requestedDwellMs) {
   xSemaphoreGive(mutex_);
 }
 
+void DataStore::resetFinder(bool active) {
+  xSemaphoreTake(mutex_, portMAX_DELAY);
+  data_.finder.reset(active);
+  xSemaphoreGive(mutex_);
+}
+
+void DataStore::noteFinderRssi(int8_t rssi, uint32_t nowMs) {
+  xSemaphoreTake(mutex_, portMAX_DELAY);
+  data_.finder.addSample(rssi, nowMs);
+  xSemaphoreGive(mutex_);
+}
+
 void DataStore::snapshot(Snapshot& out) const {
   xSemaphoreTake(mutex_, portMAX_DELAY);
   out = data_;
