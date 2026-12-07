@@ -6,6 +6,7 @@
 #else
 #include "collect/SnifferCollector.h"
 #endif
+#include "ble/BleScanner.h"
 #include "data/DataStore.h"
 #include "ui/ScreenManager.h"
 #include "ui/theme.h"
@@ -44,6 +45,8 @@ airscope::ScanCollector gCollector;  // P1：パッシブスキャン（比較�
 #else
 airscope::SnifferCollector gCollector;  // P2：巡回受信
 #endif
+
+airscope::BleScanner gBle;  // P4：BLE 画面を開いている間だけスキャンする
 
 // UI タスク（Core 1）：キー入力は kInputPeriodMs ごと、描画は kFramePeriodMs ごとに行う
 void uiTask(void*) {
@@ -84,7 +87,10 @@ void setup() {
     Serial.println("[MAIN] 収集の開始に失敗");
   }
 
-  static airscope::ScreenManager screenManager(M5Cardputer.Display, gStore, gCollector);
+  if (!gBle.begin()) {
+    Serial.println("[MAIN] BLE の準備に失敗");
+  }
+  static airscope::ScreenManager screenManager(M5Cardputer.Display, gStore, gCollector, gBle);
   if (!screenManager.begin()) {
     Serial.println("[MAIN] 画面の初期化に失敗");
     return;

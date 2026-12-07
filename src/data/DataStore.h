@@ -6,6 +6,7 @@
 #include <freertos/semphr.h>
 
 #include "core/ap_info.h"
+#include "core/finder.h"
 #include "core/scoring.h"
 #include "core/history.h"
 #include "core/report.h"
@@ -29,6 +30,8 @@ struct Snapshot {
   uint16_t dwellMs = 0;        // 1ch の滞在時間（今の周回で使っている値）
   uint16_t requestedDwellMs = 0;  // 選ばれている滞在時間（次の ch から反映）
   uint32_t droppedFrames = 0;  // リングバッファがあふれて捨てたフレーム数（起動からの合計）
+
+  FinderState finder;          // AP 探索（P4）。探している AP の BSSID は持たない
 };
 
 class DataStore {
@@ -52,6 +55,12 @@ class DataStore {
 
   // 収集側（巡回受信）：開始時と滞在時間を変えたときに書く
   void setSnifferDwell(uint16_t requestedDwellMs);
+
+  // 収集側（AP 探索）：探索を始める（true）／やめる（false）ときに値を消す
+  void resetFinder(bool active);
+
+  // 収集側（AP 探索）：目標の AP のビーコンを受けるたびに書く
+  void noteFinderRssi(int8_t rssi, uint32_t nowMs);
 
   // UI 側：現在の内容をコピーする
   void snapshot(Snapshot& out) const;

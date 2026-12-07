@@ -84,6 +84,24 @@ inline uint16_t heatColor(uint8_t value) {
   return rgb565(230, 40, 40);
 }
 
+// AP 探索の近さの棒：近さ（0〜1、-90〜-30dBm）がこれ以上なら緑、その下は黄、さらに下は赤
+constexpr float kFinderNearMin = 0.66f;
+constexpr float kFinderMidMin = 0.33f;
+inline uint16_t colorForCloseness(float t) {
+  if (t >= kFinderNearMin) return kFree;
+  if (t >= kFinderMidMin) return kBusy;
+  return kCongested;
+}
+
+// BLE の RSSI の分布の棒：強い区分ほど緑（区分 0〜1 は緑、2〜3 は黄、それより弱いと赤）
+constexpr size_t kBleStrongBuckets = 2;
+constexpr size_t kBleMidBuckets = 4;
+inline uint16_t colorForBleRssiBucket(size_t bucket) {
+  if (bucket < kBleStrongBuckets) return kFree;
+  if (bucket < kBleMidBuckets) return kBusy;
+  return kCongested;
+}
+
 // 警告の印（ステータスバーの「!」）
 constexpr uint16_t kWarning = kBusy;
 

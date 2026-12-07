@@ -30,6 +30,21 @@ class ICollector {
   virtual bool supportsDwell() const { return false; }
   virtual void setDwellMs(uint32_t ms) { (void)ms; }
   virtual uint32_t dwellMs() const { return 0; }
+
+  // AP 探索（P4）：巡回をやめて channel に留まり、bssid のビーコンの RSSI を DataStore に書く
+  virtual bool supportsFinder() const { return false; }
+  virtual void startFinder(const uint8_t* bssid, uint8_t channel) {
+    (void)bssid;
+    (void)channel;
+  }
+  virtual void stopFinder() {}
+
+  // BLE 画面（P4）の間、Wi-Fi の受信を止めて電波を譲る。止まるまで待ち、止まれば true
+  virtual bool suspendRadio() { return true; }
+  // 止めた Wi-Fi の受信を再開する（待たない）
+  virtual void resumeRadio() {}
+  // Wi-Fi が止まっているか（suspendRadio が時間切れになった後も、止まったら true になる）
+  virtual bool radioSuspended() const { return true; }
 };
 
 }  // namespace airscope

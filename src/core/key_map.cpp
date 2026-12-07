@@ -16,6 +16,8 @@ KeyEvent mapKey(char c) {
     case '/': ev.action = KeyAction::Right; break;
     case '`': ev.action = KeyAction::Back; break;
     case ' ': ev.action = KeyAction::TogglePause; break;
+    case 'f': ev.action = KeyAction::Finder; break;
+    case 'b': ev.action = KeyAction::Ble; break;
     default: break;
   }
   return ev;

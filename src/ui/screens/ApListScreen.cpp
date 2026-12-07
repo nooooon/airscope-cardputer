@@ -53,11 +53,26 @@ void ApListScreen::onKey(KeyAction action) {
   }
 }
 
+bool ApListScreen::finderTarget(FinderTarget& out) const {
+  if (!selectedVisible_) return false;
+  out = selectedTarget_;
+  return true;
+}
+
+void ApListScreen::rememberSelected(const ApInfo& ap) {
+  std::memcpy(selectedTarget_.bssid, ap.bssid, sizeof(selectedTarget_.bssid));
+  selectedTarget_.channel = ap.channel;
+  std::memcpy(selectedTarget_.ssid, ap.ssid, sizeof(selectedTarget_.ssid) - 1);
+  selectedTarget_.ssid[sizeof(selectedTarget_.ssid) - 1] = '\0';
+  selectedVisible_ = true;
+}
+
 void ApListScreen::updateSelection(const Snapshot& data, size_t n) {
   if (n == 0) {
     selected_ = 0;
     scrollTop_ = 0;
     hasSelectedBssid_ = false;
+    selectedVisible_ = false;
     return;
   }
   if (!movedByKey_ && hasSelectedBssid_) {
@@ -74,6 +89,7 @@ void ApListScreen::updateSelection(const Snapshot& data, size_t n) {
   if (selected_ >= static_cast<int>(n)) selected_ = static_cast<int>(n) - 1;
   std::memcpy(selectedBssid_, data.table.aps[order_[selected_]].bssid, sizeof(selectedBssid_));
   hasSelectedBssid_ = true;
+  rememberSelected(data.table.aps[order_[selected_]]);
 
   if (selected_ < scrollTop_) scrollTop_ = selected_;
   if (selected_ >= scrollTop_ + kVisibleRows) scrollTop_ = selected_ - kVisibleRows + 1;
@@ -112,6 +128,7 @@ void ApListScreen::drawDetail(M5Canvas& canvas, int top, const Snapshot& data, s
     found = findSelected(data, n);
   }
   if (found < 0) {
+    selectedVisible_ = false;
     canvas.setFont(theme::fontJa());
     canvas.setTextDatum(middle_center);
     canvas.setTextColor(theme::kTextDim);
@@ -122,6 +139,7 @@ void ApListScreen::drawDetail(M5Canvas& canvas, int top, const Snapshot& data, s
   }
   selected_ = found;
   const ApInfo& ap = data.table.aps[order_[selected_]];
+  rememberSelected(ap);
   char text[64];
   char fitted[64];
 
