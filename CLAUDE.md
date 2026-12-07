@@ -45,6 +45,7 @@ pio run                         # ビルド（cardputer 環境）
 pio run -t upload               # 実機に書き込み（Cardputer を USB 接続）
 pio device monitor -b 115200    # シリアルモニタ
 pio test -e native              # PC上の単体テスト（core/ のロジック）
+pio test -e native-asan         # 同じテストを AddressSanitizer / UBSan 付きで（範囲外アクセスの検出）
 ```
 
 - `pio` が PATH に無い場合は `~/.platformio/penv/bin/pio`（VS Code の PlatformIO 拡張が入れたもの）を使う。
