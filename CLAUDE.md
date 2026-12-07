@@ -57,25 +57,13 @@ pio test -e native-asan         # 同じテストを AddressSanitizer / UBSan �
 - 変更したら、少なくとも `pio run` と `pio test -e native` が通る状態でユーザーに返す。
 - `upload` と実機確認はユーザーが行う前提。実機でしか分からないことを推測で「直った」と言わない。確認してほしい項目をチェックリストで渡す。
 
-`platformio.ini` の基本形（P0で作成）：
+`platformio.ini` の要点（実際の設定はファイルを見る）：
 
-```ini
-[env:cardputer]
-platform = espressif32
-board = m5stack-stamps3
-framework = arduino
-monitor_speed = 115200
-build_flags =
-    -DARDUINO_USB_CDC_ON_BOOT=1
-    -DARDUINO_USB_MODE=1
-lib_deps =
-    https://github.com/m5stack/M5Cardputer
-
-[env:native]
-platform = native
-test_framework = unity
-build_src_filter = -<*> +<core/>
-```
+- `cardputer`：espressif32（版は固定していない。手元は 6.10.0 = arduino-esp32 2.0.17 / ESP-IDF 4.4）、`board = m5stack-stamps3`。C++17（`-std=gnu++11` を外して `-std=gnu++17`）、USB CDC。
+  - `lib_deps`：M5Cardputer、NimBLE-Arduino `~1.4.3`。
+  - NimBLE はオブザーバーの役割だけ使う。`CONFIG_BT_NIMBLE_ROLE_CENTRAL_DISABLED` / `_PERIPHERAL_DISABLED` / `_BROADCASTER_DISABLED` を外さない（受信専用）。
+- `native`：Unity、`build_src_filter = -<*> +<core/>`、`test_build_src = yes`、C++17。
+- `native-asan`：`native` に AddressSanitizer / UBSan を足したもの。
 
 ## ディレクトリ構成
 
@@ -83,24 +71,34 @@ build_src_filter = -<*> +<core/>
 src/
   main.cpp            # 起動、タスク生成のみ
   core/               # ハード非依存の純粋ロジック（Arduino/ESP-IDF のヘッダーを include しない）
+    params.h          # 計測ロジックの定数（重み、閾値、dwell、AP 探索・BLE の値）を 1 か所に
     frame_parser.*    # 802.11 ヘッダー解析（種別、Retry フラグ、Duration、アドレス）
     ie_parser.*       # ビーコンの IE 解析（SSID、DS、HT/HE Capabilities、BSS Load）
+    ap_info.* ap_table.*  # AP の情報と表
+    ap_traffic.* stations.*  # AP ごとの通信量、端末数（MAC は RAM 上の重複判定だけ）
     airtime.*         # フレームの送信時間の推定
-    scoring.*         # 混雑スコア、総合判定、推奨ch
-    stats.*           # ch ごとの集計、移動平均
+    stats.* history.* # ch ごとの集計・移動平均、ウォーターフォールの履歴
+    scoring.* report.*  # 混雑スコア、総合判定・推奨 ch・警告
+    overlap.*         # 重なり表示で AP が占める ch の範囲
+    finder.*          # P4：AP 探索の RSSI の平滑化、音の高さと間隔
+    ble_adv.* ble_stats.*  # P4：BLE の広告の解析と種類分け、機器の表と集計
+    key_map.* display_math.* utf8.*  # キー割り当て、表示用の数値計算、UTF-8 の文字の区切り
   collect/            # 収集層
-    ICollector.h      # 収集の共通インターフェース
-    ScanCollector.*   # P1：非同期スキャン
-    SnifferCollector.*# P2：プロミスキャス受信 + チャンネル巡回
-    RingBuffer.*      # コールバック→解析タスクの受け渡し
+    ICollector.h      # 収集の共通インターフェース（AP 探索、BLE に電波を譲る suspend/resume も）
+    ScanCollector.*   # P1：パッシブスキャン（AIRSCOPE_USE_SCAN_COLLECTOR）
+    SnifferCollector.*# P2：プロミスキャス受信 + チャンネル巡回、AP 探索
+    WifiInit.*        # Wi-Fi を STA（未接続）で起動、国設定は日本
+    RingBuffer.h      # コールバック→解析タスクの受け渡し
   data/
     DataStore.*       # AP テーブル、ch 統計、履歴（ミューテックスで保護、スナップショットを返す）
   ui/
     ScreenManager.*   # 画面切り替え、ステータスバー
-    Screen.h          # 基底クラス（onKey / draw）
-    screens/          # Overview, Overlap, ApList, Traffic, Analysis, Report, Waterfall, Ble
+    Screen.h          # 基底クラス（onKey / draw / onEnter / onLeave）
+    screens/          # Overview, Overlap, ApList, Traffic, Analysis, Report, Waterfall, Finder, Ble
     theme.h           # 色・フォント・閾値
-  ble/                # P4：BLE の受動スキャン
+    text_util.*       # 幅に収まるところで切る文字列ユーティリティ
+    FinderTarget.h    # AP 一覧から AP 探索に渡す対象
+  ble/                # P4：BLE の受動スキャン（BleScanner。GAP コールバック→リング→解析タスク）
 test/
   test_core/          # native 用テスト。キャプチャしたフレームのバイト列を fixtures に置く
 docs/
@@ -134,11 +132,11 @@ docs/
 | --- | --- |
 | `1`〜`7` | 画面切り替え（概要／重なり／AP一覧／トラフィック／解析／レポート／ウォーターフォール） |
 | `b` | BLE 画面（P4）。`` ` `` か数字キーで戻る |
-| `;` `.` | 上下 |
-| `,` `/` | 左右 |
+| `;` `.` | 上下（BLE 画面では種類別の内訳のスクロール） |
+| `,` `/` | 左右（AP 探索では音量） |
 | `Enter` | 詳細、`` ` ``（ESC）で戻る |
-| `Space` | 計測の一時停止／再開 |
-| `f` | AP 探索モード（P4）。AP 一覧で選んでいる AP を探す |
+| `Space` | 計測の一時停止／再開（BLE 画面では BLE スキャン。始められなかったときはやり直し） |
+| `f` | AP 探索モード（P4）。AP 一覧で選んでいる AP を探す。`` ` `` で AP 一覧に戻る |
 
 ### 一般
 - C++17。クラス名は PascalCase、関数・変数は camelCase、定数は kPascalCase。
