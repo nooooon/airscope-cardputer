@@ -43,6 +43,8 @@ class ICollector {
   virtual bool suspendRadio() { return true; }
   // 止めた Wi-Fi の受信を再開する（待たない）
   virtual void resumeRadio() {}
+  // Wi-Fi が止まっているか（suspendRadio が時間切れになった後も、止まったら true になる）
+  virtual bool radioSuspended() const { return true; }
 };
 
 }  // namespace airscope

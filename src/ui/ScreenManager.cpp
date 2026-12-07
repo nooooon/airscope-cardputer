@@ -175,7 +175,7 @@ void ScreenManager::drawStatusBar() {
     state = gBle.stateLabel();
     if (state[0] == 'E') {
       stateColor = theme::kCongested;
-    } else if (state[0] == 'P') {
+    } else if (state[0] == 'P' || state[0] == 'W') {
       stateColor = theme::kBusy;
     }
   } else if (!collector_.isReady()) {

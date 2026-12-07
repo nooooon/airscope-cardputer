@@ -153,7 +153,8 @@ bool SnifferCollector::handleSuspend() {
   if (radioOff_.load()) {
     // ドライバーを初期化し直し、国設定と受信の設定もやり直す
     if (!initWifiStation(kTag) || !configurePromiscuous()) {
-      Serial.printf("[%s] Wi-Fi の再開に失敗（再試行します）\n", kTag);
+      // ステータスバーを ERR にする（受信を始められたら setPromiscuous が戻す）
+      if (ready_.exchange(false)) Serial.printf("[%s] Wi-Fi の再開に失敗（再試行します）\n", kTag);
       esp_wifi_stop();
       esp_wifi_deinit();
       vTaskDelay(pdMS_TO_TICKS(kRetryMs));

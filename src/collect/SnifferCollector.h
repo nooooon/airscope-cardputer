@@ -54,6 +54,7 @@ class SnifferCollector : public ICollector {
   void stopFinder() override;
   bool suspendRadio() override;
   void resumeRadio() override;
+  bool radioSuspended() const override { return suspendWanted_.load() && radioOff_.load(); }
 
  private:
   using BeaconSlot = RxSlot<params::kBeaconCopyBytes>;

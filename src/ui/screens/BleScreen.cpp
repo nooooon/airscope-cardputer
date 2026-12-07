@@ -26,26 +26,37 @@ const char* kindLabel(BleKind kind) {
   }
 }
 
-// RSSI の区分の見出し（params::kBleRssiEdges に合わせる）
-constexpr const char* kRssiLabels[params::kBleRssiBucketCount] = {"-50以上", "-60以上", "-70以上",
-                                                                   "-80以上", "-90以上", "-90未満"};
+// RSSI の区分の見出し（params::kBleRssiEdges から作る）
+void rssiLabel(size_t bucket, char* out, size_t size) {
+  constexpr size_t kLast = params::kBleRssiBucketCount - 1;
+  if (bucket < kLast) {
+    snprintf(out, size, "%d以上", static_cast<int>(params::kBleRssiEdges[bucket]));
+  } else {
+    snprintf(out, size, "%d未満", static_cast<int>(params::kBleRssiEdges[kLast - 1]));
+  }
+}
 }  // namespace
 
 void BleScreen::onEnter() {
   scroll_ = 0;
-  started_ = false;
-  radioReleased_ = collector_ != nullptr && collector_->suspendRadio();
-  if (!radioReleased_) {
-    Serial.println("[UI] Wi-Fi を止められないので BLE を始めない");
-    return;
-  }
-  started_ = scanner_ != nullptr && scanner_->start();
+  active_ = true;
+  radioReleased_ = false;
+  if (collector_ == nullptr || scanner_ == nullptr) return;
+  // Wi-Fi が止まるのを待つ。時間切れでも、止まったら draw で BLE を始める
+  if (!collector_->suspendRadio()) Serial.println("[UI] Wi-Fi の停止を待っています");
+  startWhenRadioFree();
+}
+
+void BleScreen::startWhenRadioFree() {
+  if (!active_ || radioReleased_ || !collector_->radioSuspended()) return;
+  radioReleased_ = true;
+  scanner_->start();
 }
 
 void BleScreen::onLeave() {
+  active_ = false;
   if (scanner_ != nullptr) scanner_->stop();
   if (collector_ != nullptr) collector_->resumeRadio();
-  started_ = false;
   radioReleased_ = false;
 }
 
@@ -55,7 +66,8 @@ void BleScreen::onKey(KeyAction action) {
 }
 
 const char* BleScreen::stateLabel() const {
-  if (!radioReleased_ || !started_ || snap_.failed) return "ERR";
+  if (!radioReleased_) return "WAIT";
+  if (snap_.failed) return "ERR";
   if (scanner_->isPaused()) return "PAUSE";
   return "BLE";
 }
@@ -74,12 +86,12 @@ void BleScreen::drawRssi(M5Canvas& canvas, int x, int y, int w, const BleSummary
     const int ry = y + kRowHeight * static_cast<int>(i + 1);
     canvas.setTextDatum(top_left);
     canvas.setTextColor(theme::kTextDim);
-    canvas.drawString(kRssiLabels[i], x, ry);
+    char label[16];
+    rssiLabel(i, label, sizeof(label));
+    canvas.drawString(label, x, ry);
     const uint16_t c = s.rssiBuckets[i];
     const int bw = c * barMax / maxCount;
-    // 強いほど緑、弱いほど赤（近くの機器ほど影響が大きい、の目安ではなく強さの段階だけ）
-    const uint16_t color = i < 2 ? theme::kFree : (i < 4 ? theme::kBusy : theme::kCongested);
-    if (bw > 0) canvas.fillRect(x + kLabelW, ry + 2, bw, kRowHeight - 5, color);
+    if (bw > 0) canvas.fillRect(x + kLabelW, ry + 2, bw, kRowHeight - 5, theme::colorForBleRssiBucket(i));
     canvas.setFont(theme::fontMono());
     canvas.setTextDatum(top_right);
     canvas.setTextColor(theme::kText);
@@ -134,16 +146,19 @@ void BleScreen::drawKinds(M5Canvas& canvas, int x, int y, int w, const BleSummar
 
 void BleScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
   (void)data;  // BLE の値は BleScanner のスナップショットから読む
-  if (scanner_ != nullptr) scanner_->snapshot(snap_);
-  if (!radioReleased_ || !started_ || snap_.failed) {
+  if (collector_ == nullptr || scanner_ == nullptr) return;
+  startWhenRadioFree();
+  scanner_->snapshot(snap_);
+  if (!radioReleased_ || snap_.failed) {
     canvas.setFont(theme::fontJa());
     canvas.setTextDatum(middle_center);
-    canvas.setTextColor(theme::kCongested);
-    canvas.drawString(radioReleased_ ? "BLE を始められませんでした" : "Wi-Fi を止められませんでした",
+    canvas.setTextColor(radioReleased_ ? theme::kCongested : theme::kTextDim);
+    canvas.drawString(radioReleased_ ? "BLE を始められませんでした" : "Wi-Fi を止めています…",
                       theme::kScreenWidth / 2, (top + theme::kScreenHeight) / 2 - 8);
     canvas.setFont(theme::fontJaSmall());
     canvas.setTextColor(theme::kTextDim);
-    canvas.drawString("` で戻る", theme::kScreenWidth / 2, (top + theme::kScreenHeight) / 2 + 10);
+    canvas.drawString(radioReleased_ ? "Space でやり直す   ` で戻る" : "` で戻る", theme::kScreenWidth / 2,
+                      (top + theme::kScreenHeight) / 2 + 10);
     return;
   }
   const BleSummary& s = snap_.summary;

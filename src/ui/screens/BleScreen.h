@@ -24,14 +24,15 @@ class BleScreen : public Screen {
   const char* stateLabel() const;
 
  private:
+  void startWhenRadioFree();
   void drawRssi(M5Canvas& canvas, int x, int y, int w, const BleSummary& s);
   void drawKinds(M5Canvas& canvas, int x, int y, int w, const BleSummary& s);
 
   ICollector* collector_ = nullptr;
   BleScanner* scanner_ = nullptr;
   BleSnapshot snap_;
-  bool radioReleased_ = false;  // Wi-Fi が止まり、BLE を使えたか
-  bool started_ = false;
+  bool active_ = false;         // この画面を開いている
+  bool radioReleased_ = false;  // Wi-Fi が止まり、BLE を始めた
   int scroll_ = 0;              // 種類の一覧の先頭
 };
 

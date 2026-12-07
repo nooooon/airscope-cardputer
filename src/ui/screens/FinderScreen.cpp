@@ -107,8 +107,7 @@ void FinderScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
     const float t = (f.smoothed - params::kFinderWeakDbm) / (params::kFinderStrongDbm - params::kFinderWeakDbm);
     const float clamped = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
     const int w = static_cast<int>(clamped * (barW - 2));
-    const uint16_t color = clamped >= 0.66f ? theme::kFree : (clamped >= 0.33f ? theme::kBusy : theme::kCongested);
-    if (w > 0) canvas.fillRect(kMarginX + 1, barY + 1, w, kBarHeight - 2, color);
+    if (w > 0) canvas.fillRect(kMarginX + 1, barY + 1, w, kBarHeight - 2, theme::colorForCloseness(clamped));
   }
 
   // 下段：状態・最大値・音量
@@ -120,7 +119,9 @@ void FinderScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
     canvas.drawString("一時停止中（Space で再開）", kMarginX, infoY);
   } else if (f.hasSample && lost) {
     canvas.setTextColor(theme::kCongested);
-    canvas.drawString("見失った（3秒ビーコンなし）", kMarginX, infoY);
+    snprintf(text, sizeof(text), "見失った（%u秒ビーコンなし）",
+             static_cast<unsigned>(params::kFinderLostMs / 1000));
+    canvas.drawString(text, kMarginX, infoY);
   } else if (f.hasSample) {
     canvas.setTextColor(theme::kText);
     snprintf(text, sizeof(text), "最大 %d dBm   受信 %u回", static_cast<int>(f.peak), static_cast<unsigned>(f.count));

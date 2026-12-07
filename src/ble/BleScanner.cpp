@@ -59,11 +59,16 @@ void BleScanner::stop() {
 void BleScanner::setPaused(bool paused) {
   if (!initialized_.load()) return;
   paused_.store(paused);
+  bool ok = true;
   if (paused) {
     stopDiscovery();
   } else {
-    startDiscovery();
+    ok = startDiscovery();  // 開始に失敗していたときも、ここでやり直す
   }
+  xSemaphoreTake(mutex_, portMAX_DELAY);
+  shared_.failed = !ok;
+  shared_.running = !paused && ok;
+  xSemaphoreGive(mutex_);
   Serial.printf("[%s] スキャンを%s\n", kTag, paused ? "一時停止" : "再開");
 }
 

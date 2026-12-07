@@ -25,6 +25,7 @@ class ScanCollector : public ICollector {
   const char* modeLabel() const override { return "SCAN"; }
   bool suspendRadio() override;
   void resumeRadio() override { suspendWanted_.store(false); }
+  bool radioSuspended() const override { return suspendWanted_.load() && radioOff_.load(); }
 
  private:
   static void taskEntry(void* arg);

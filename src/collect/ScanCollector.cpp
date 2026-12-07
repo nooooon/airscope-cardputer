@@ -169,13 +169,15 @@ bool ScanCollector::handleSuspend() {
   if (radioOff_.load()) {
     // ドライバーを初期化し直す（スキャン完了イベントの登録はイベントループ側にあるので残っている）
     if (!initWifiStation("SCAN")) {
-      Serial.println("[SCAN] Wi-Fi の再開に失敗（再試行します）");
+      // ステータスバーを ERR にする（再開できたら戻す）
+      if (ready_.exchange(false)) Serial.println("[SCAN] Wi-Fi の再開に失敗（再試行します）");
       esp_wifi_stop();
       esp_wifi_deinit();
       vTaskDelay(pdMS_TO_TICKS(kRetryMs));
       return true;
     }
     radioOff_.store(false);
+    ready_.store(true);
     Serial.println("[SCAN] Wi-Fi を再開");
   }
   return false;
