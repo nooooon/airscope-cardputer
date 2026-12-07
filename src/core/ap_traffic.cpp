@@ -13,7 +13,10 @@ float blend(float average, float sample, bool first) {
 
 void accountDataFrame(ApTable& table, StationTable& stations, const FrameHeader& header,
                       uint32_t lengthBytes, uint8_t currentChannel, uint32_t round) {
-  if (!header.valid || header.type != FrameType::Data || header.addr2 == nullptr) return;
+  if (!header.valid || header.type != FrameType::Data || header.addr1 == nullptr ||
+      header.addr2 == nullptr) {
+    return;
+  }
   const uint8_t* bssid = nullptr;
   const uint8_t* sta = nullptr;
   if (header.toDs && !header.fromDs) {  // 端末 → AP

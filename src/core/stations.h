@@ -24,7 +24,7 @@ struct StationTable {
 inline bool isGroupAddress(const uint8_t* mac) { return (mac[0] & 0x01) != 0; }
 
 // 端末が見えたことを記録する。同じ端末なら BSSID と周回を更新する。
-// グループアドレスや、端末と BSSID が同じもの（AP 自身）は数えない。
+// グループアドレスや、端末と BSSID が同じもの（AP 自身）、nullptr は数えない。
 // 表が満杯なら、最も長く見えていない端末と入れ替える。
 void noteStation(StationTable& table, const uint8_t* sta, const uint8_t* bssid, uint32_t round);
 

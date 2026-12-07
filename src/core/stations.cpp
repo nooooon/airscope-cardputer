@@ -9,7 +9,7 @@ bool sameMac(const uint8_t* a, const uint8_t* b) { return std::memcmp(a, b, 6) =
 }  // namespace
 
 void noteStation(StationTable& table, const uint8_t* sta, const uint8_t* bssid, uint32_t round) {
-  if (isGroupAddress(sta) || sameMac(sta, bssid)) return;
+  if (sta == nullptr || bssid == nullptr || isGroupAddress(sta) || sameMac(sta, bssid)) return;
   int oldest = -1;
   for (uint16_t i = 0; i < table.count; ++i) {
     StationEntry& e = table.entries[i];
@@ -18,7 +18,10 @@ void noteStation(StationTable& table, const uint8_t* sta, const uint8_t* bssid, 
       e.lastSeenRound = round;
       return;
     }
-    if (oldest < 0 || e.lastSeenRound < table.entries[oldest].lastSeenRound) oldest = i;
+    // 周回の番号が一周しても比べられるよう、見えなかった周回数（差）で比べる
+    if (oldest < 0 || round - e.lastSeenRound > round - table.entries[oldest].lastSeenRound) {
+      oldest = i;
+    }
   }
   StationEntry* slot = nullptr;
   if (table.count < params::kMaxStations) {

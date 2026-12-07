@@ -48,15 +48,14 @@ bool ScreenManager::begin() {
 }
 
 void ScreenManager::handleInput() {
-  // 押されているキーの集合を作り、前回から新しく押されたキーだけを処理する。
+  // 押されているキーの集合を作り、新しく押されたキーだけを処理する（チャタリングは KeyDebouncer で除く）。
   // （ライブラリの isChange() は押されているキーの数しか見ないので使わない）
   auto& kb = M5Cardputer.Keyboard;
   KeyMask current = 0;
   for (const auto& pos : kb.keyList()) {
     current |= keyBit(pos.y, pos.x);
   }
-  const KeyMask pressed = newlyPressed(previousKeys_, current);
-  previousKeys_ = current;
+  const KeyMask pressed = keys_.update(current);
   if (pressed == 0) {
     return;
   }

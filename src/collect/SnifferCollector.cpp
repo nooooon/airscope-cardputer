@@ -286,12 +286,23 @@ void SnifferCollector::finishRound() {
 
   float totalPps = 0.0f;
   for (const ChannelMetrics& m : metrics_) totalPps += m.packetsPerSec;
+  // 監視ログ（AIRSCOPE_MONITOR_LOG）では周回時間を同じ行の末尾に足す
+  // （2 行続けて出すと USB シリアルの送信が追いつかず、行の途中が欠けることがあったため）
+  char extra[64] = "";
+#ifdef AIRSCOPE_MONITOR_LOG
+  const int64_t now = esp_timer_get_time();
+  if (roundStartUs_ != 0) {
+    snprintf(extra, sizeof(extra), " 周回時間 %u ms 滞在 %u ms",
+             static_cast<unsigned>((now - roundStartUs_) / 1000), static_cast<unsigned>(activeDwellMs_));
+  }
+  roundStartUs_ = now;
+#endif
   // SSID や MAC はログに出さない
-  Serial.printf("[%s] 周回 #%u APs=%u 端末=%u 合計 %.0f pkt/s 捨てた数 %u 推奨 ch%u 警告 0x%02x\n", kTag,
+  Serial.printf("[%s] 周回 #%u APs=%u 端末=%u 合計 %.0f pkt/s 捨てた数 %u 推奨 ch%u 警告 0x%02x%s\n", kTag,
                 static_cast<unsigned>(completedRounds_), static_cast<unsigned>(table_.count),
                 static_cast<unsigned>(stations_.count), totalPps,
                 static_cast<unsigned>(droppedFrames()), static_cast<unsigned>(report_.recommended),
-                static_cast<unsigned>(report_.warnings));
+                static_cast<unsigned>(report_.warnings), extra);
 }
 
 void SnifferCollector::resetHistory() {

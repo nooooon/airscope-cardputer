@@ -20,6 +20,9 @@ constexpr int kStatusBarHeight = 12;
 
 // 描画周期（10fps）
 constexpr uint32_t kFramePeriodMs = 100;
+// キー入力を見る周期。描画と同じ 100ms だと、それより短い押下（連打）を取りこぼすので短くする
+constexpr uint32_t kInputPeriodMs = 20;
+static_assert(kFramePeriodMs % kInputPeriodMs == 0, "描画周期は入力周期の倍数にする");
 // 電池残量の読み取り間隔
 constexpr uint32_t kBatteryPollMs = 2000;
 

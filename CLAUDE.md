@@ -45,11 +45,13 @@ pio run                         # ビルド（cardputer 環境）
 pio run -t upload               # 実機に書き込み（Cardputer を USB 接続）
 pio device monitor -b 115200    # シリアルモニタ
 pio test -e native              # PC上の単体テスト（core/ のロジック）
+pio test -e native-asan         # 同じテストを AddressSanitizer / UBSan 付きで（範囲外アクセスの検出）
 ```
 
 - `pio` が PATH に無い場合は `~/.platformio/penv/bin/pio`（VS Code の PlatformIO 拡張が入れたもの）を使う。
 - ビルドフラグ（`platformio.ini` の `build_flags` に足す）：
   - `-DAIRSCOPE_USE_SCAN_COLLECTOR`：収集を P1 のパッシブスキャンに戻す（AP 数の比較や切り分け用）
+  - `-DAIRSCOPE_MONITOR_LOG`：10 秒ごとに空きヒープ・最小空きヒープ・UI タスクのスタックの残り、巡回受信では周回ログの行末に周回時間を足す（長時間の確認用）
   - `-DAIRSCOPE_DUMP_BEACON`：受信したビーコンを 16 進でシリアルに出す（fixtures 用。MAC と SSID はダミーに置き換えてから出す）
 - 変更したら、少なくとも `pio run` と `pio test -e native` が通る状態でユーザーに返す。
 - `upload` と実機確認はユーザーが行う前提。実機でしか分からないことを推測で「直った」と言わない。確認してほしい項目をチェックリストで渡す。
