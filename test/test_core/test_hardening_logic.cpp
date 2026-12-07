@@ -402,15 +402,31 @@ static void test_report_all_channels_tied() {
   TEST_ASSERT_EQUAL_UINT8(1, r.lowestChannel);
   TEST_ASSERT_EQUAL_UINT8(0, r.avoidCount);
 
-  // 全 ch 60：推奨は ch1、避ける ch は同点なので大きい ch から
+  // 全 ch 60：推奨は ch1。推奨と同じスコアの ch は避ける ch にしない
   uint8_t sixty[13];
   std::memset(sixty, 60, sizeof(sixty));
   computeReport(scoresOf(sixty), nullptr, tableOnChannel(7), r);
   TEST_ASSERT_EQUAL_UINT8(1, r.recommended);
+  TEST_ASSERT_EQUAL_UINT8(0, r.avoidCount);
+
+  // 推奨より高い ch どうしが同点：小さい ch から
+  const uint8_t tied[13] = {60, 80, 80, 60, 80, 60, 60, 80, 60, 60, 60, 60, 60};
+  computeReport(scoresOf(tied), nullptr, tableOnChannel(7), r);
+  TEST_ASSERT_EQUAL_UINT8(1, r.recommended);
   TEST_ASSERT_EQUAL_UINT8(3, r.avoidCount);
-  TEST_ASSERT_EQUAL_UINT8(13, r.avoid[0]);
-  TEST_ASSERT_EQUAL_UINT8(12, r.avoid[1]);
-  TEST_ASSERT_EQUAL_UINT8(11, r.avoid[2]);
+  TEST_ASSERT_EQUAL_UINT8(2, r.avoid[0]);
+  TEST_ASSERT_EQUAL_UINT8(3, r.avoid[1]);
+  TEST_ASSERT_EQUAL_UINT8(5, r.avoid[2]);
+
+  // 1・6・11 を優先して推奨が最小でないとき：推奨より高い ch だけ（最小の ch3 は入らない）
+  const uint8_t pref[13] = {60, 70, 52, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70};
+  computeReport(scoresOf(pref), nullptr, tableOnChannel(7), r);
+  TEST_ASSERT_EQUAL_UINT8(3, r.lowestChannel);
+  TEST_ASSERT_EQUAL_UINT8(1, r.recommended);
+  TEST_ASSERT_EQUAL_UINT8(3, r.avoidCount);
+  TEST_ASSERT_EQUAL_UINT8(2, r.avoid[0]);
+  TEST_ASSERT_EQUAL_UINT8(4, r.avoid[1]);
+  TEST_ASSERT_EQUAL_UINT8(5, r.avoid[2]);
 }
 
 static void test_report_prefer_margin_exact() {
