@@ -22,6 +22,7 @@ void runHardeningParserTests();
 void runHardeningLogicTests();
 void runFuzzTests();
 void runFinderTests();
+void runBleTests();
 
 void setUp() {}
 void tearDown() {}
@@ -49,5 +50,6 @@ int main(int, char**) {
   runHardeningLogicTests();
   runFuzzTests();
   runFinderTests();
+  runBleTests();
   return UNITY_END();
 }
