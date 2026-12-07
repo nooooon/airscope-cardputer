@@ -103,7 +103,6 @@ inline uint16_t colorForBleRssiBucket(size_t bucket) {
 }
 
 // 操作ヘルプ（h キー）
-constexpr uint32_t kHelpHintMs = 5000;  // 画面を使えるようになってから、ステータスバーに「h:ヘルプ」を出す時間
 constexpr int kHelpTitleHeight = 14;    // 見出しの行
 constexpr int kHelpRowHeight = 11;      // 操作の行（efontJA_10）
 constexpr int kHelpKeyWidth = 36;       // キーの列の幅

@@ -51,7 +51,6 @@ bool ScreenManager::begin() {
     return false;
   }
   pollBattery();
-  hintStartMs_ = millis();
   gScreens[current_]->onEnter();
   return true;
 }
@@ -185,11 +184,6 @@ void ScreenManager::drawStatusBar() {
   canvas_.setTextColor(theme::kText);
   const char* name = help_.isOpen() ? "ヘルプ" : gScreens[current_]->name();
   canvas_.drawString(name, 12, h / 2);
-  // 起動してしばらくは、ヘルプの開き方を出す
-  if (!help_.isOpen() && millis() - hintStartMs_ < theme::kHelpHintMs) {
-    canvas_.setTextColor(theme::kTextDim);
-    canvas_.drawString("h:ヘルプ", 12 + canvas_.textWidth(name) + 8, h / 2);
-  }
 
   // 右：計測状態と電池残量（等幅）
   char right[16];
