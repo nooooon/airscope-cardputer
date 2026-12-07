@@ -59,6 +59,31 @@ inline uint16_t colorForRetry(float pct) {
   return colorForLevel(pct, kRetryFreeMaxPct, kRetryBusyMaxPct);
 }
 
+// ウォーターフォールの色：0→暗い緑、33→緑、66→黄、100→赤（間は直線でつなぐ）
+inline uint16_t heatColor(uint8_t value) {
+  struct Stop {
+    uint8_t at, r, g, b;
+  };
+  constexpr Stop kStops[] = {
+      {0, 0, 40, 0}, {kScoreFreeMax, 0, 200, 80}, {kScoreBusyMax, 230, 200, 0}, {100, 230, 40, 40}};
+  if (value >= 100) return rgb565(230, 40, 40);
+  for (size_t i = 1; i < sizeof(kStops) / sizeof(kStops[0]); ++i) {
+    const Stop& a = kStops[i - 1];
+    const Stop& b = kStops[i];
+    if (value > b.at) continue;
+    const int span = b.at - a.at;
+    const int t = value - a.at;
+    auto mix = [&](uint8_t x, uint8_t y) {
+      return static_cast<uint8_t>(x + (static_cast<int>(y) - static_cast<int>(x)) * t / span);
+    };
+    return rgb565(mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b));
+  }
+  return rgb565(230, 40, 40);
+}
+
+// 警告の印（ステータスバーの「!」）
+constexpr uint16_t kWarning = kBusy;
+
 // トラフィック画面：パケット数/秒の目盛りの最小値
 constexpr uint32_t kPacketScaleMin = 50;
 

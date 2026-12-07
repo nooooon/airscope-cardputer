@@ -36,7 +36,7 @@ void OverviewScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
     }
 
     // 推奨 ch を白枠で囲む
-    if (ch == s.recommended) {
+    if (ch == data.report.recommended) {
       canvas.drawRect(slotX, barTop - 1, kSlotWidth, kBarBottom - barTop + 3, theme::kHighlight);
     }
 
@@ -48,7 +48,7 @@ void OverviewScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
       canvas.drawNumber(s.apCount[i], cx, top + 2);
     }
     // ch 番号
-    canvas.setTextColor(ch == s.recommended ? theme::kHighlight : theme::kText);
+    canvas.setTextColor(ch == data.report.recommended ? theme::kHighlight : theme::kText);
     canvas.drawNumber(ch, cx, kChLabelY);
   }
 
@@ -56,10 +56,10 @@ void OverviewScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
   char line[64];
   if (data.scanCount == 0) {
     snprintf(line, sizeof(line), "スキャン中…");
-  } else if (s.recommended == 0) {
+  } else if (data.report.recommended == 0) {
     snprintf(line, sizeof(line), "APなし  #%u", static_cast<unsigned>(data.scanCount));
   } else {
-    snprintf(line, sizeof(line), "推奨 ch%u   AP %u台   #%u", static_cast<unsigned>(s.recommended),
+    snprintf(line, sizeof(line), "推奨 ch%u   AP %u台   #%u", static_cast<unsigned>(data.report.recommended),
              static_cast<unsigned>(data.table.count), static_cast<unsigned>(data.scanCount));
   }
   canvas.setFont(theme::fontJa());

@@ -56,7 +56,7 @@ void OverlapScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
   // 目盛り：ch
   canvas.setTextDatum(top_center);
   for (int ch = params::kMinChannel; ch <= params::kMaxChannel; ++ch) {
-    canvas.setTextColor(ch == data.scores.recommended ? theme::kHighlight : theme::kText);
+    canvas.setTextColor(ch == data.report.recommended ? theme::kHighlight : theme::kText);
     canvas.drawNumber(ch, chToX(static_cast<float>(ch)), kChLabelY);
   }
 

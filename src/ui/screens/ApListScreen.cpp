@@ -2,6 +2,9 @@
 
 #include <cstring>
 
+#include "core/ap_traffic.h"
+#include "core/display_math.h"
+
 #include "ui/text_util.h"
 #include "ui/theme.h"
 
@@ -19,6 +22,10 @@ constexpr int kBarX = 140;
 constexpr int kBarWidth = 30;
 constexpr int kSecX = 175;
 constexpr int kStdX = 224;  // "ax" が右端のスクロール表示に重ならない位置
+// 詳細
+constexpr int kDetailRowHeight = 13;
+constexpr int kDetailLabelX = 3;
+constexpr int kDetailValueX = 52;
 }  // namespace
 
 void ApListScreen::onKey(KeyAction action) {
@@ -33,9 +40,15 @@ void ApListScreen::onKey(KeyAction action) {
       break;
     case KeyAction::Left:
     case KeyAction::Right:
-      sortMode_ = sortMode_ == SortMode::Rssi ? SortMode::Channel : SortMode::Rssi;
+      if (!detail_) sortMode_ = sortMode_ == SortMode::Rssi ? SortMode::Channel : SortMode::Rssi;
       break;
-    default:  // Enter（AP 詳細）は P3
+    case KeyAction::Enter:
+      if (hasSelectedBssid_) detail_ = true;
+      break;
+    case KeyAction::Back:
+      detail_ = false;
+      break;
+    default:
       break;
   }
 }
@@ -67,9 +80,140 @@ void ApListScreen::updateSelection(const Snapshot& data, size_t n) {
   if (scrollTop_ < 0) scrollTop_ = 0;
 }
 
+int ApListScreen::findSelected(const Snapshot& data, size_t n) const {
+  if (!hasSelectedBssid_) return -1;
+  for (size_t i = 0; i < n; ++i) {
+    if (std::memcmp(data.table.aps[order_[i]].bssid, selectedBssid_, sizeof(selectedBssid_)) == 0) {
+      return static_cast<int>(i);
+    }
+  }
+  return -1;
+}
+
 void ApListScreen::draw(M5Canvas& canvas, int top, const Snapshot& data) {
   const size_t n = sortIndices(data.table, sortMode_, order_);
-  updateSelection(data, n);
+  if (detail_) {
+    drawDetail(canvas, top, data, n);
+  } else {
+    updateSelection(data, n);
+    drawList(canvas, top, data, n);
+  }
+}
+
+void ApListScreen::drawDetail(M5Canvas& canvas, int top, const Snapshot& data, size_t n) {
+  // ;/. で動かしたときは一覧と同じように選び直す。そうでなければ同じ AP を探す
+  if (movedByKey_) {
+    updateSelection(data, n);
+  } else {
+    const int found = findSelected(data, n);
+    if (found < 0) {
+      canvas.setFont(theme::fontJa());
+      canvas.setTextDatum(middle_center);
+      canvas.setTextColor(theme::kTextDim);
+      canvas.drawString("このAPは見えなくなりました", theme::kScreenWidth / 2, (top + theme::kScreenHeight) / 2 - 8);
+      canvas.setFont(theme::fontJaSmall());
+      canvas.drawString("` で一覧に戻る", theme::kScreenWidth / 2, (top + theme::kScreenHeight) / 2 + 10);
+      return;
+    }
+    selected_ = found;
+  }
+  const ApInfo& ap = data.table.aps[order_[selected_]];
+  char text[64];
+  char fitted[64];
+
+  // SSID
+  canvas.setFont(theme::fontJa());
+  canvas.setTextDatum(top_left);
+  canvas.setTextColor(ap.ssid[0] ? theme::kHighlight : theme::kTextDim);
+  fitText(canvas, ap.ssid[0] ? ap.ssid : theme::kHiddenSsidLabel, theme::kScreenWidth - 40, fitted,
+          sizeof(fitted));
+  canvas.drawString(fitted, kDetailLabelX, top + 2);
+  canvas.setFont(theme::fontMono());
+  canvas.setTextDatum(top_right);
+  canvas.setTextColor(theme::kTextDim);
+  snprintf(text, sizeof(text), "%d/%u", selected_ + 1, static_cast<unsigned>(n));
+  canvas.drawString(text, theme::kScreenWidth - 3, top + 4);
+
+  int y = top + 18;
+  auto row = [&](const char* label, const char* value, uint16_t color) {
+    canvas.setFont(theme::fontJaSmall());
+    canvas.setTextDatum(top_left);
+    canvas.setTextColor(theme::kTextDim);
+    canvas.drawString(label, kDetailLabelX, y);
+    canvas.setTextColor(color);
+    fitText(canvas, value, theme::kScreenWidth - kDetailValueX - 3, fitted, sizeof(fitted));
+    canvas.drawString(fitted, kDetailValueX, y);
+    y += kDetailRowHeight;
+  };
+
+  // BSSID（AP 一覧の中だけで表示する）
+  const uint8_t* b = ap.bssid;
+  snprintf(text, sizeof(text), "%02X:%02X:%02X:%02X:%02X:%02X", b[0], b[1], b[2], b[3], b[4], b[5]);
+  row("BSSID", text, theme::kText);
+
+  if (ap.second == SecondChannel::None) {
+    snprintf(text, sizeof(text), "%u  幅 20MHz", static_cast<unsigned>(ap.channel));
+  } else {
+    snprintf(text, sizeof(text), "%u  幅 40MHz（2次 ch%d）", static_cast<unsigned>(ap.channel),
+             secondaryChannel(ap.channel, ap.second));
+  }
+  row("ch", text, theme::kText);
+
+  text[0] = '\0';
+  const char* sep = "";
+  const struct {
+    bool on;
+    const char* name;
+  } phys[] = {{ap.phyB, "b"}, {ap.phyG, "g"}, {ap.phyN, "n"}, {ap.phyAx, "ax"}};
+  for (const auto& p : phys) {
+    if (!p.on) continue;
+    snprintf(text + std::strlen(text), sizeof(text) - std::strlen(text), "%s%s", sep, p.name);
+    sep = "/";
+  }
+  if (text[0] == '\0') snprintf(text, sizeof(text), "-");
+  snprintf(text + std::strlen(text), sizeof(text) - std::strlen(text), "   暗号 %s", securityLabel(ap.security));
+  row("規格", text, theme::kText);
+
+  snprintf(text, sizeof(text), "%d dBm", static_cast<int>(ap.rssi));
+  row("RSSI", text, theme::kText);
+
+  if (ap.hasBssLoad) {
+    const int pct = static_cast<int>(ap.bssLoadUtil * 100 / 255);
+    snprintf(text, sizeof(text), "端末 %u台  利用率 %d%%", static_cast<unsigned>(ap.bssLoadStations), pct);
+    row("BSS Load", text, theme::colorForUtil(static_cast<float>(pct)));
+  } else {
+    row("BSS Load", "なし", theme::kTextDim);
+  }
+
+  const ApTraffic& t = ap.traffic;
+  if (!data.sniffer) {
+    row("観測", "スキャン方式では計測しません", theme::kTextDim);
+  } else if (!t.measured) {
+    row("観測", "まだこの ch を計測していません", theme::kTextDim);
+  } else {
+    char bytes[8];
+    char frames[8];
+    formatCompact(t.bytesPerSec, bytes, sizeof(bytes));
+    formatCompact(t.framesPerSec, frames, sizeof(frames));
+    snprintf(text, sizeof(text), "端末 %u台  %sB/s  %spkt/s", static_cast<unsigned>(t.stations), bytes,
+             frames);
+    row("観測", text, theme::kText);
+    float retry = 0.0f;
+    if (apRetryPct(t, retry)) {
+      snprintf(text, sizeof(text), "%d%%", static_cast<int>(retry + 0.5f));
+      row("再送", text, theme::colorForRetry(retry));
+    } else {
+      row("再送", "--（データが少ない）", theme::kTextDim);
+    }
+  }
+
+  canvas.setFont(theme::fontJaSmall());
+  canvas.setTextDatum(bottom_left);
+  canvas.setTextColor(theme::kTextDim);
+  canvas.drawString("` 戻る  ;. 前後のAP", kDetailLabelX, theme::kScreenHeight - 1);
+}
+
+void ApListScreen::drawList(M5Canvas& canvas, int top, const Snapshot& data, size_t n) {
 
   // 見出し
   const int headerY = top + 1;
