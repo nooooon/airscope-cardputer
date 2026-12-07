@@ -44,6 +44,7 @@ class ScreenManager {
   KeyDebouncer keys_;  // 押された瞬間の検出（チャタリングを除く）
   int32_t batteryLevel_ = -1;  // 0〜100、取得できないときは負
   uint32_t lastBatteryPollMs_ = 0;
+  uint32_t hintStartMs_ = 0;  // 「h:ヘルプ」の案内を出し始めた時刻（画面を使えるようになった時）
 };
 
 }  // namespace airscope

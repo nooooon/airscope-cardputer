@@ -37,20 +37,29 @@ void HelpOverlay::draw(M5Canvas& canvas, int top, const char* screenName) {
   char text[kLineBytes];
   char fitted[kLineBytes];
 
-  // 見出し（スクロールしない）
-  canvas.setTextDatum(top_left);
-  canvas.setFont(theme::fontJa());
-  canvas.setTextColor(theme::kHighlight);
-  snprintf(text, sizeof(text), "ヘルプ：%s", screenName);
-  fitText(canvas, text, theme::kScreenWidth - kTextX * 2, fitted, sizeof(fitted));
-  canvas.drawString(fitted, kTextX, top + 2);
-
   const help::Page& page = help::kScreenPages[screen_ < kScreenCount ? screen_ : 0];
   const int rows = static_cast<int>(page.count + 1 + help::kCommonCount);
   const int firstY = top + 2 + theme::kHelpTitleHeight;
   const int visible = (theme::kScreenHeight - firstY) / theme::kHelpRowHeight;
   const int maxScroll = rows > visible ? rows - visible : 0;
   if (scroll_ > maxScroll) scroll_ = maxScroll;
+
+  // 見出し（スクロールしない）。続きがあるときは、右にスクロールのキーを出す
+  int hintWidth = 0;
+  canvas.setFont(theme::fontJaSmall());
+  if (maxScroll > 0) {
+    static constexpr char kScrollHint[] = "; . で続き";
+    hintWidth = canvas.textWidth(kScrollHint) + 6;
+    canvas.setTextDatum(top_right);
+    canvas.setTextColor(theme::kTextDim);
+    canvas.drawString(kScrollHint, theme::kScreenWidth - kTextX, top + 4);
+  }
+  canvas.setTextDatum(top_left);
+  canvas.setFont(theme::fontJa());
+  canvas.setTextColor(theme::kHighlight);
+  snprintf(text, sizeof(text), "ヘルプ：%s", screenName);
+  fitText(canvas, text, theme::kScreenWidth - kTextX * 2 - hintWidth, fitted, sizeof(fitted));
+  canvas.drawString(fitted, kTextX, top + 2);
 
   canvas.setFont(theme::fontJaSmall());
   for (int r = 0; r < visible && scroll_ + r < rows; ++r) {

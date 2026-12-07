@@ -65,6 +65,11 @@ void BleScreen::onKey(KeyAction action) {
   if (action == KeyAction::Down) ++scroll_;  // 上限は draw で合わせる
 }
 
+void BleScreen::togglePause() {
+  if (scanner_ == nullptr || !radioReleased_) return;  // Wi-Fi が止まるのを待っている間は何もしない
+  scanner_->setPaused(snap_.failed ? false : !scanner_->isPaused());
+}
+
 const char* BleScreen::stateLabel() const {
   if (!radioReleased_) return "WAIT";
   if (snap_.failed) return "ERR";

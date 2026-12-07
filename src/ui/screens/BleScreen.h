@@ -20,6 +20,9 @@ class BleScreen : public Screen {
   void onKey(KeyAction action) override;
   void draw(M5Canvas& canvas, int top, const Snapshot& data) override;
 
+  // Space：一時停止／再開。始められなかったときは、一時停止ではなくやり直す
+  void togglePause();
+
   // ステータスバーの状態表示
   const char* stateLabel() const;
 

@@ -51,6 +51,7 @@ bool ScreenManager::begin() {
     return false;
   }
   pollBattery();
+  hintStartMs_ = millis();
   gScreens[current_]->onEnter();
   return true;
 }
@@ -92,7 +93,7 @@ void ScreenManager::dispatch(const KeyEvent& ev) {
       return;
     case KeyAction::TogglePause: {
       if (current_ == kBleIndex) {
-        ble_.setPaused(!ble_.isPaused());
+        gBle.togglePause();
         return;
       }
       const bool paused = !collector_.isPaused();
@@ -185,7 +186,7 @@ void ScreenManager::drawStatusBar() {
   const char* name = help_.isOpen() ? "ヘルプ" : gScreens[current_]->name();
   canvas_.drawString(name, 12, h / 2);
   // 起動してしばらくは、ヘルプの開き方を出す
-  if (!help_.isOpen() && millis() < theme::kHelpHintMs) {
+  if (!help_.isOpen() && millis() - hintStartMs_ < theme::kHelpHintMs) {
     canvas_.setTextColor(theme::kTextDim);
     canvas_.drawString("h:ヘルプ", 12 + canvas_.textWidth(name) + 8, h / 2);
   }
