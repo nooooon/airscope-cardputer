@@ -14,6 +14,10 @@ void runStatsTests();
 void runRingBufferTests();
 void runDisplayMathTests();
 void runFixtureTests();
+void runReportTests();
+void runStationTests();
+void runApTrafficTests();
+void runHistoryTests();
 
 void setUp() {}
 void tearDown() {}
@@ -32,6 +36,10 @@ int main(int, char**) {
   runStatsTests();
   runDisplayMathTests();
   runFixtureTests();
+  runReportTests();
+  runStationTests();
+  runApTrafficTests();
+  runHistoryTests();
   runRingBufferTests();
   return UNITY_END();
 }

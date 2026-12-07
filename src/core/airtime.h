@@ -21,6 +21,9 @@ uint32_t phyRateKbps(const RxRate& r);
 // プリアンブルの時間（µs）。表に無いものは 0。
 uint32_t preambleUs(const RxRate& r);
 
+// 11b のレート（1/2/5.5/11Mbps）か
+bool is11bRate(const RxRate& r);
+
 // 送信時間（µs）。表に無いレートは 0（利用率に数えない）。lengthBytes は FCS 込み。
 uint32_t airtimeUs(const RxRate& r, uint32_t lengthBytes);
 

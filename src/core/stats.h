@@ -10,6 +10,15 @@
 
 namespace airscope {
 
+// 受信した 1 フレームの情報（ヘッダー以外）
+struct RxFrameInfo {
+  uint32_t lengthBytes = 0;  // FCS 込み
+  uint32_t airtimeUs = 0;    // 推定送信時間（表に無いレートは 0）
+  int8_t noiseFloor = 0;     // 0 は値なし
+  uint32_t rxTimeUs = 0;     // 受信時刻（µs、一周しても差で比べる）
+  bool is11bRate = false;    // 11b のレートで送られたか
+};
+
 // 1ch に 1 回滞在したあいだの集計
 struct DwellAccum {
   uint32_t frames = 0;
@@ -21,17 +30,17 @@ struct DwellAccum {
   int32_t noiseSum = 0;
   uint32_t noiseCount = 0;
   uint32_t dwellUs = 0;        // 実際の滞在時間
+  uint64_t beaconAirtimeUs = 0;   // ビーコンの推定送信時間の合計
+  uint32_t legacy11bFrames = 0;   // 11b のレートで端末から AP へ送られたデータ（ToDS）の数
   // 予約（NAV）の重なりを数えないための作業用。予約が入っている最後の時刻（受信時刻の時計、µs）
   bool hasNav = false;
   uint32_t navEndUs = 0;
 };
 
 // 受信した 1 フレームを足す。header が不正（短すぎる）でも、フレーム数・バイト数・送信時間・ノイズは数える。
-// rxTimeUs は受信時刻（µs、一周しても差で比べる）。予約は「受信時刻＋送信時間」から Duration の間とし、
-// 前の予約と重なった部分は数えない（RTS→CTS→データ→BlockAck の Duration は同じ区間を含むため）。
-// 予約フレームは受信順に渡すこと。
-void addFrame(DwellAccum& acc, const FrameHeader& header, uint32_t lengthBytes, uint32_t airtimeUs,
-              int8_t noiseFloor, uint32_t rxTimeUs);
+// 予約は「受信時刻＋送信時間」から Duration の間とし、前の予約と重なった部分は数えない
+// （RTS→CTS→データ→BlockAck の Duration は同じ区間を含むため）。予約フレームは受信順に渡すこと。
+void addFrame(DwellAccum& acc, const FrameHeader& header, const RxFrameInfo& info);
 
 // 直近 params::kAverageRounds 周の滞在の履歴（1ch 分）
 struct ChannelHistory {
@@ -54,6 +63,8 @@ struct ChannelMetrics {
   bool hasNoise = false;
   float noiseDbm = 0.0f;
   int16_t bssLoadPct = -1;       // その ch の AP の BSS Load 利用率の最大値（無ければ -1）
+  float beaconAirtimePct = 0.0f;  // ビーコンの送信時間 ÷ 滞在時間
+  uint32_t legacy11bFrames = 0;   // 11b のレートで端末から AP へ送られたデータの数（平均に使った周回の合計）
 };
 
 ChannelMetrics computeMetrics(const ChannelHistory& history);

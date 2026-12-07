@@ -11,19 +11,25 @@ constexpr float kBssLoadFull = 255.0f;
 float capPercent(float v) { return v > kPercent ? kPercent : v; }
 }  // namespace
 
-void addFrame(DwellAccum& acc, const FrameHeader& header, uint32_t lengthBytes, uint32_t airtimeUs,
-              int8_t noiseFloor, uint32_t rxTimeUs) {
+void addFrame(DwellAccum& acc, const FrameHeader& header, const RxFrameInfo& info) {
+  const uint32_t airtimeUs = info.airtimeUs;
+  const uint32_t rxTimeUs = info.rxTimeUs;
   ++acc.frames;
-  acc.bytes += lengthBytes;
+  acc.bytes += info.lengthBytes;
   acc.airtimeUs += airtimeUs;
-  if (noiseFloor != 0) {  // 0 は値が入っていないものとして扱う
-    acc.noiseSum += noiseFloor;
+  if (info.noiseFloor != 0) {  // 0 は値が入っていないものとして扱う
+    acc.noiseSum += info.noiseFloor;
     ++acc.noiseCount;
   }
   if (!header.valid) return;
   if (header.type == FrameType::Data) {
     ++acc.dataFrames;
     if (header.retry) ++acc.dataRetries;
+    // 端末 → AP（ToDS）のデータが 11b のレートなら、11b の端末がいる
+    if (info.is11bRate && header.toDs && !header.fromDs) ++acc.legacy11bFrames;
+  }
+  if (header.type == FrameType::Management && header.subtype == subtype::kBeacon) {
+    acc.beaconAirtimeUs += airtimeUs;
   }
   if (isReservationFrame(header) && header.durationUs > 0) {
     const uint32_t start = rxTimeUs + airtimeUs;  // 予約はフレームの送信が終わってから
@@ -63,13 +69,17 @@ ChannelMetrics computeMetrics(const ChannelHistory& history) {
     sum.noiseSum += r.noiseSum;
     sum.noiseCount += r.noiseCount;
     sum.dwellUs += r.dwellUs;
+    sum.beaconAirtimeUs += r.beaconAirtimeUs;
+    sum.legacy11bFrames += r.legacy11bFrames;
   }
+  m.legacy11bFrames = sum.legacy11bFrames;
   m.rounds = history.count;
   if (sum.dwellUs > 0) {
     const float dwell = static_cast<float>(sum.dwellUs);
     m.packetsPerSec = static_cast<float>(sum.frames) * 1e6f / dwell;
     m.utilizationPct = capPercent(static_cast<float>(sum.airtimeUs) * kPercent / dwell);
     m.reservedPct = capPercent(static_cast<float>(sum.reservedUs) * kPercent / dwell);
+    m.beaconAirtimePct = capPercent(static_cast<float>(sum.beaconAirtimeUs) * kPercent / dwell);
   }
   if (sum.dataFrames >= params::kMinRetrySamples) {
     m.hasRetry = true;

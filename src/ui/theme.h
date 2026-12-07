@@ -4,6 +4,8 @@
 #include <M5GFX.h>
 #include <cstdint>
 
+#include "core/params.h"
+
 namespace airscope {
 namespace theme {
 
@@ -31,9 +33,9 @@ constexpr uint16_t kFree = rgb565(0, 200, 80);          // 空き
 constexpr uint16_t kBusy = rgb565(230, 200, 0);         // やや混雑
 constexpr uint16_t kCongested = rgb565(230, 40, 40);    // 混雑
 
-// 混雑スコア（0〜100）の色分けの閾値：〜33 は空き、〜66 はやや混雑、それ以上は混雑
-constexpr uint8_t kScoreFreeMax = 33;
-constexpr uint8_t kScoreBusyMax = 66;
+// 色分けの閾値は総合判定の理由と共通なので params.h に置く
+constexpr uint8_t kScoreFreeMax = params::kScoreFreeMax;
+constexpr uint8_t kScoreBusyMax = params::kScoreBusyMax;
 
 inline uint16_t colorForScore(uint8_t score) {
   if (score <= kScoreFreeMax) return kFree;
@@ -41,14 +43,11 @@ inline uint16_t colorForScore(uint8_t score) {
   return kCongested;
 }
 
-// 利用率（%）の色分け：〜30 は空き、〜60 はやや混雑、それ以上は混雑
-constexpr float kUtilFreeMaxPct = 30.0f;
-constexpr float kUtilBusyMaxPct = 60.0f;
-// 再送率（%）の色分け：〜10 は空き、〜25 はやや混雑、それ以上は混雑
-constexpr float kRetryFreeMaxPct = 10.0f;
-constexpr float kRetryBusyMaxPct = 25.0f;
-// ノイズが全 ch の平均よりこれ以上高ければ黄色で出す（dB）
-constexpr float kNoiseHighDiffDb = 5.0f;
+constexpr float kUtilFreeMaxPct = params::kUtilFreeMaxPct;
+constexpr float kUtilBusyMaxPct = params::kUtilBusyMaxPct;
+constexpr float kRetryFreeMaxPct = params::kRetryFreeMaxPct;
+constexpr float kRetryBusyMaxPct = params::kRetryBusyMaxPct;
+constexpr float kNoiseHighDiffDb = params::kNoiseHighDiffDb;
 
 inline uint16_t colorForLevel(float value, float freeMax, float busyMax) {
   if (value <= freeMax) return kFree;

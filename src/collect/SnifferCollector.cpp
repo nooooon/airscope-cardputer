@@ -212,7 +212,13 @@ void SnifferCollector::handleFrame(const RxMeta& meta, const uint8_t* data, uint
   rate.mcs = meta.mcs;
   rate.cwb40 = meta.cwb40;
   rate.sgi = meta.sgi;
-  addFrame(acc, header, meta.length, airtimeUs(rate, meta.length), meta.noise, meta.timestampUs);
+  RxFrameInfo info;
+  info.lengthBytes = meta.length;
+  info.airtimeUs = airtimeUs(rate, meta.length);
+  info.noiseFloor = meta.noise;
+  info.rxTimeUs = meta.timestampUs;
+  info.is11bRate = is11bRate(rate);
+  addFrame(acc, header, info);
 }
 
 void SnifferCollector::handleBeacon(const RxMeta& meta, const uint8_t* data, uint8_t channel) {
