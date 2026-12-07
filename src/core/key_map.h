@@ -41,6 +41,23 @@ KeyMask keyBit(int row, int col);
 // 前回は押されておらず、今回押されているキー
 inline KeyMask newlyPressed(KeyMask previous, KeyMask current) { return current & ~previous; }
 
+// チャタリングを除いて、押された瞬間のキーを返す。
+// 2 回続けて「離れている」と見えたキーだけを次の押下として受け付ける
+// （離した直後の接点のばたつきで、1 回の押下が何回にも数えられないように）。
+// 起動時に押したままのキーは、一度離すまで数えない。
+struct KeyDebouncer {
+  KeyMask previous = ~KeyMask{0};  // 前回押されていたキー（起動時は全部押されていたものとする）
+  KeyMask armed = 0;               // 次の押下を受け付けるキー
+
+  KeyMask update(KeyMask current) {
+    armed |= ~current & ~previous;
+    const KeyMask fired = current & armed;
+    armed &= ~current;
+    previous = current;
+    return fired;
+  }
+};
+
 // Fn を押していないときと押しているときにキーが出すコード（M5Cardputer のキー配列の値）。
 // 文字キーは ASCII、特殊キーは USB HID の値。
 constexpr uint8_t kKeyCodeEnter = 0x28;
