@@ -17,6 +17,25 @@ constexpr UBaseType_t kUiTaskPriority = 1;
 constexpr BaseType_t kUiCore = 1;
 
 airscope::ScreenManager* gScreenManager = nullptr;
+TaskHandle_t gUiTask = nullptr;
+
+#ifdef AIRSCOPE_MONITOR_LOG
+// 監視ログ（ビルドフラグ AIRSCOPE_MONITOR_LOG のときだけ）：空きヒープとスタックの残りを定期的に出す
+constexpr uint32_t kMonitorPeriodMs = 10000;
+constexpr uint32_t kMonitorTaskStackSize = 3072;
+
+void monitorTask(void*) {
+  TickType_t lastWake = xTaskGetTickCount();
+  for (;;) {
+    vTaskDelayUntil(&lastWake, pdMS_TO_TICKS(kMonitorPeriodMs));
+    Serial.printf("[MON] t=%us free=%u min=%u largest=%u ui_stack=%u\n",
+                  static_cast<unsigned>(millis() / 1000), static_cast<unsigned>(ESP.getFreeHeap()),
+                  static_cast<unsigned>(ESP.getMinFreeHeap()),
+                  static_cast<unsigned>(ESP.getMaxAllocHeap()),
+                  static_cast<unsigned>(gUiTask != nullptr ? uxTaskGetStackHighWaterMark(gUiTask) : 0));
+  }
+}
+#endif
 
 // 大きいので静的領域に置く
 airscope::DataStore gStore;
@@ -69,9 +88,13 @@ void setup() {
   }
   gScreenManager = &screenManager;
 
-  xTaskCreatePinnedToCore(uiTask, "ui", kUiTaskStackSize, nullptr, kUiTaskPriority, nullptr,
+  xTaskCreatePinnedToCore(uiTask, "ui", kUiTaskStackSize, nullptr, kUiTaskPriority, &gUiTask,
                           kUiCore);
   Serial.printf("[MAIN] free heap: %u\n", static_cast<unsigned>(ESP.getFreeHeap()));
+#ifdef AIRSCOPE_MONITOR_LOG
+  xTaskCreatePinnedToCore(monitorTask, "mon", kMonitorTaskStackSize, nullptr, kUiTaskPriority,
+                          nullptr, kUiCore);
+#endif
 }
 
 void loop() {

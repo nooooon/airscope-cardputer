@@ -292,6 +292,15 @@ void SnifferCollector::finishRound() {
                 static_cast<unsigned>(stations_.count), totalPps,
                 static_cast<unsigned>(droppedFrames()), static_cast<unsigned>(report_.recommended),
                 static_cast<unsigned>(report_.warnings));
+#ifdef AIRSCOPE_MONITOR_LOG
+  const int64_t now = esp_timer_get_time();
+  if (roundStartUs_ != 0) {
+    Serial.printf("[MON] 周回時間 %u ms（滞在 %u ms）\n",
+                  static_cast<unsigned>((now - roundStartUs_) / 1000),
+                  static_cast<unsigned>(activeDwellMs_));
+  }
+  roundStartUs_ = now;
+#endif
 }
 
 void SnifferCollector::resetHistory() {

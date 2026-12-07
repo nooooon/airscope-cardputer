@@ -92,6 +92,9 @@ class SnifferCollector : public ICollector {
   Report report_;
   uint32_t round_ = 1;            // 今の周回の番号（AP 表の期限切れに使う）
   uint32_t completedRounds_ = 0;  // 完了した周回数
+#ifdef AIRSCOPE_MONITOR_LOG
+  int64_t roundStartUs_ = 0;  // 周回の時間を測る（監視ログ用）
+#endif
 #ifdef AIRSCOPE_DUMP_BEACON
   bool dumped_[params::kChannelCount] = {};
 #endif
