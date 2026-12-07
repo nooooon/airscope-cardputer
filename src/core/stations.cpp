@@ -18,7 +18,10 @@ void noteStation(StationTable& table, const uint8_t* sta, const uint8_t* bssid, 
       e.lastSeenRound = round;
       return;
     }
-    if (oldest < 0 || e.lastSeenRound < table.entries[oldest].lastSeenRound) oldest = i;
+    // 周回の番号が一周しても比べられるよう、見えなかった周回数（差）で比べる
+    if (oldest < 0 || round - e.lastSeenRound > round - table.entries[oldest].lastSeenRound) {
+      oldest = i;
+    }
   }
   StationEntry* slot = nullptr;
   if (table.count < params::kMaxStations) {

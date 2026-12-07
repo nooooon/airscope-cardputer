@@ -25,8 +25,10 @@ int findReplaceable(const ApTable& table, uint32_t scanIndex) {
   for (int i = 0; i < table.count; ++i) {
     const ApInfo& ap = table.aps[i];
     if (ap.lastSeenScan != scanIndex) {
-      if (stale < 0 || ap.lastSeenScan < table.aps[stale].lastSeenScan ||
-          (ap.lastSeenScan == table.aps[stale].lastSeenScan && ap.rssi < table.aps[stale].rssi)) {
+      // 番号が一周しても比べられるよう、見えなかった回数（差）で比べる
+      const uint32_t age = scanIndex - ap.lastSeenScan;
+      const uint32_t staleAge = stale < 0 ? 0 : scanIndex - table.aps[stale].lastSeenScan;
+      if (stale < 0 || age > staleAge || (age == staleAge && ap.rssi < table.aps[stale].rssi)) {
         stale = i;
       }
     }
