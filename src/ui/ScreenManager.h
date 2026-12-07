@@ -3,6 +3,7 @@
 
 #include <M5GFX.h>
 
+#include "ble/BleScanner.h"
 #include "collect/ICollector.h"
 #include "core/key_map.h"
 #include "data/DataStore.h"
@@ -12,7 +13,7 @@ namespace airscope {
 
 class ScreenManager {
  public:
-  ScreenManager(M5GFX& display, DataStore& store, ICollector& collector);
+  ScreenManager(M5GFX& display, DataStore& store, ICollector& collector, BleScanner& ble);
 
   // 描画用スプライトを確保する。失敗したら false。
   bool begin();
@@ -32,6 +33,7 @@ class ScreenManager {
   M5GFX& display_;
   DataStore& store_;
   ICollector& collector_;
+  BleScanner& ble_;
   M5Canvas canvas_;
   Snapshot snapshot_;  // UI が読むのはこのコピーだけ
   uint8_t current_ = 0;

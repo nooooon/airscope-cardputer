@@ -4,6 +4,7 @@
 
 #include "ui/screens/AnalysisScreen.h"
 #include "ui/screens/ApListScreen.h"
+#include "ui/screens/BleScreen.h"
 #include "ui/screens/FinderScreen.h"
 #include "ui/screens/OverlapScreen.h"
 #include "ui/screens/OverviewScreen.h"
@@ -26,21 +27,24 @@ ReportScreen gReport;
 WaterfallScreen gWaterfall;
 
 FinderScreen gFinder;
+BleScreen gBle;
 
 // 0〜6 が数字キー 1〜7 の画面、その後ろが文字キーの画面
 constexpr uint8_t kApListIndex = 2;
 constexpr uint8_t kFinderIndex = kNumberKeyScreenCount;
-constexpr uint8_t kScreenCount = kFinderIndex + 1;
+constexpr uint8_t kBleIndex = kFinderIndex + 1;
+constexpr uint8_t kScreenCount = kBleIndex + 1;
 Screen* const gScreens[kScreenCount] = {
-    &gOverview, &gOverlap, &gApList, &gTraffic, &gAnalysis, &gReport, &gWaterfall, &gFinder,
+    &gOverview, &gOverlap, &gApList, &gTraffic, &gAnalysis, &gReport, &gWaterfall, &gFinder, &gBle,
 };
 // ステータスバーの左に出す、画面を開くキー
-constexpr char kScreenKeys[kScreenCount] = {'1', '2', '3', '4', '5', '6', '7', 'f'};
+constexpr char kScreenKeys[kScreenCount] = {'1', '2', '3', '4', '5', '6', '7', 'f', 'b'};
 
 }  // namespace
 
-ScreenManager::ScreenManager(M5GFX& display, DataStore& store, ICollector& collector)
-    : display_(display), store_(store), collector_(collector), canvas_(&display) {
+ScreenManager::ScreenManager(M5GFX& display, DataStore& store, ICollector& collector, BleScanner& ble)
+    : display_(display), store_(store), collector_(collector), ble_(ble), canvas_(&display) {
+  gBle.setSources(&collector_, &ble_);
   gTraffic.setCollector(&collector_);
   gFinder.setCollector(&collector_);
 }
@@ -88,6 +92,10 @@ void ScreenManager::dispatch(const KeyEvent& ev) {
       switchTo(ev.screenIndex);
       return;
     case KeyAction::TogglePause: {
+      if (current_ == kBleIndex) {
+        ble_.setPaused(!ble_.isPaused());
+        return;
+      }
       const bool paused = !collector_.isPaused();
       collector_.setPaused(paused);
       Serial.printf("[UI] 計測を%s\n", paused ? "一時停止" : "再開");
@@ -102,6 +110,9 @@ void ScreenManager::dispatch(const KeyEvent& ev) {
       }
       return;
     }
+    case KeyAction::Ble:
+      switchTo(kBleIndex);
+      return;
     case KeyAction::Back:
       if (current_ >= kNumberKeyScreenCount) {
         switchTo(previous_);
@@ -159,7 +170,15 @@ void ScreenManager::drawStatusBar() {
 
   const char* state = collector_.modeLabel();
   uint16_t stateColor = theme::kFree;
-  if (!collector_.isReady()) {
+  if (current_ == kBleIndex) {
+    // BLE 画面の間は Wi-Fi を止めているので、BLE の状態を出す
+    state = gBle.stateLabel();
+    if (state[0] == 'E') {
+      stateColor = theme::kCongested;
+    } else if (state[0] == 'P') {
+      stateColor = theme::kBusy;
+    }
+  } else if (!collector_.isReady()) {
     state = "ERR";
     stateColor = theme::kCongested;
   } else if (collector_.isPaused()) {
