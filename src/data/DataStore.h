@@ -7,6 +7,8 @@
 
 #include "core/ap_info.h"
 #include "core/scoring.h"
+#include "core/history.h"
+#include "core/report.h"
 #include "core/stats.h"
 
 namespace airscope {
@@ -17,6 +19,8 @@ struct Snapshot {
   uint32_t scanCount = 0;      // 完了したスキャンの回数
   uint16_t lastScanFound = 0;  // 直近のスキャンで見えた AP 数
   uint32_t lastScanMs = 0;     // 直近のスキャンが終わった時刻（millis）
+  Report report;               // 総合判定と警告（P3）
+  WaterfallHistory waterfall;  // 1 周（スキャン）ごとの履歴（P3）
 
   // 巡回受信（P2）のときだけ入る
   ChannelMetrics metrics[params::kChannelCount];  // index 0 が ch1
@@ -32,12 +36,16 @@ class DataStore {
   bool begin();
 
   // 収集側：1 回のスキャンの結果をまとめて書く
-  void update(const ApTable& table, const ChannelScores& scores, uint32_t scanCount,
-              uint16_t lastScanFound, uint32_t nowMs);
+  void update(const ApTable& table, const ChannelScores& scores, const Report& report,
+              uint32_t scanCount, uint16_t lastScanFound, uint32_t nowMs);
 
   // 収集側（巡回受信）：1ch の滞在が終わるたびに書く。rounds は完了した周回数
   void updateSniffer(const ApTable& table, const ChannelScores& scores, const ChannelMetrics* metrics,
-                     uint32_t rounds, uint16_t dwellMs, uint32_t droppedFrames, uint32_t nowMs);
+                     const Report& report, uint32_t rounds, uint16_t dwellMs, uint32_t droppedFrames,
+                     uint32_t nowMs);
+
+  // 収集側：1 周（スキャン）が終わったときに、ウォーターフォールに 1 行足す
+  void pushWaterfall(const Report& report);
 
   // 収集側（巡回受信）：ch に滞在し始めたときに書く（トラフィック画面の ▼）
   void setCurrentChannel(uint8_t channel);

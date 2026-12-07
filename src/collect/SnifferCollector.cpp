@@ -8,6 +8,7 @@
 #include "collect/WifiInit.h"
 #include "core/airtime.h"
 #include "core/ap_table.h"
+#include "core/ap_traffic.h"
 #include "core/frame_parser.h"
 #include "core/ie_parser.h"
 #include "data/DataStore.h"
@@ -176,6 +177,7 @@ bool SnifferCollector::dwellOn(uint8_t channel, uint32_t dwellMs) {
   }
   drain(channel, acc);
   acc.dwellUs = static_cast<uint32_t>(esp_timer_get_time() - start);
+  finishApDwell(table_, channel, acc.dwellUs);
 
   const size_t i = channel - params::kMinChannel;
   history_[i].push(acc);
@@ -219,6 +221,7 @@ void SnifferCollector::handleFrame(const RxMeta& meta, const uint8_t* data, uint
   info.rxTimeUs = meta.timestampUs;
   info.is11bRate = is11bRate(rate);
   addFrame(acc, header, info);
+  accountDataFrame(table_, stations_, header, meta.length, channel, round_);
 }
 
 void SnifferCollector::handleBeacon(const RxMeta& meta, const uint8_t* data, uint8_t channel) {
@@ -263,25 +266,31 @@ void SnifferCollector::handleBeacon(const RxMeta& meta, const uint8_t* data, uin
 }
 
 void SnifferCollector::publish() {
+  updateStationCounts(table_, stations_);
   computeChannelScores(table_, scores_);
   for (size_t i = 0; i < params::kChannelCount; ++i) {
     metrics_[i].bssLoadPct = channelBssLoadPct(table_, static_cast<uint8_t>(i + params::kMinChannel));
   }
-  store_->updateSniffer(table_, scores_, metrics_, completedRounds_,
+  computeReport(scores_, metrics_, table_, report_);
+  store_->updateSniffer(table_, scores_, metrics_, report_, completedRounds_,
                         static_cast<uint16_t>(activeDwellMs_), droppedFrames(), millis());
 }
 
 void SnifferCollector::finishRound() {
   expireAps(table_, round_);
+  expireStations(stations_, round_);
+  store_->pushWaterfall(report_);  // ch13 の publish の後なので、この周の判定が入っている
   ++round_;
   ++completedRounds_;
 
   float totalPps = 0.0f;
   for (const ChannelMetrics& m : metrics_) totalPps += m.packetsPerSec;
   // SSID や MAC はログに出さない
-  Serial.printf("[%s] 周回 #%u APs=%u 合計 %.0f pkt/s 捨てた数 %u\n", kTag,
-                static_cast<unsigned>(completedRounds_), static_cast<unsigned>(table_.count), totalPps,
-                static_cast<unsigned>(droppedFrames()));
+  Serial.printf("[%s] 周回 #%u APs=%u 端末=%u 合計 %.0f pkt/s 捨てた数 %u 推奨 ch%u 警告 0x%02x\n", kTag,
+                static_cast<unsigned>(completedRounds_), static_cast<unsigned>(table_.count),
+                static_cast<unsigned>(stations_.count), totalPps,
+                static_cast<unsigned>(droppedFrames()), static_cast<unsigned>(report_.recommended),
+                static_cast<unsigned>(report_.warnings));
 }
 
 void SnifferCollector::resetHistory() {

@@ -11,6 +11,7 @@
 
 #include "collect/ICollector.h"
 #include "core/ap_info.h"
+#include "core/report.h"
 #include "core/scoring.h"
 
 namespace airscope {
@@ -43,6 +44,7 @@ class ScanCollector : public ICollector {
   ApInfo converted_[params::kMaxAps];
   ApTable table_;
   ChannelScores scores_;
+  Report report_;
 };
 
 }  // namespace airscope

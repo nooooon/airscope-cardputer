@@ -11,7 +11,9 @@
 #include "collect/ICollector.h"
 #include "collect/RingBuffer.h"
 #include "core/ap_info.h"
+#include "core/report.h"
 #include "core/scoring.h"
+#include "core/stations.h"
 #include "core/stats.h"
 
 namespace airscope {
@@ -86,6 +88,8 @@ class SnifferCollector : public ICollector {
   ChannelScores scores_;
   ChannelHistory history_[params::kChannelCount];
   ChannelMetrics metrics_[params::kChannelCount];
+  StationTable stations_;  // 端末の MAC（RAM 上の重複判定だけ。外には出さない）
+  Report report_;
   uint32_t round_ = 1;            // 今の周回の番号（AP 表の期限切れに使う）
   uint32_t completedRounds_ = 0;  // 完了した周回数
 #ifdef AIRSCOPE_DUMP_BEACON
