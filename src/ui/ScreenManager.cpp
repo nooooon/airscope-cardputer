@@ -11,6 +11,7 @@
 #include "ui/screens/ReportScreen.h"
 #include "ui/screens/TrafficScreen.h"
 #include "ui/screens/WaterfallScreen.h"
+#include "ui/ScreenIds.h"
 #include "ui/theme.h"
 
 namespace airscope {
@@ -29,16 +30,10 @@ WaterfallScreen gWaterfall;
 FinderScreen gFinder;
 BleScreen gBle;
 
-// 0〜6 が数字キー 1〜7 の画面、その後ろが文字キーの画面
-constexpr uint8_t kApListIndex = 2;
-constexpr uint8_t kFinderIndex = kNumberKeyScreenCount;
-constexpr uint8_t kBleIndex = kFinderIndex + 1;
-constexpr uint8_t kScreenCount = kBleIndex + 1;
+// 並びは ui/ScreenIds.h（ヘルプの文言の表と同じ順）
 Screen* const gScreens[kScreenCount] = {
     &gOverview, &gOverlap, &gApList, &gTraffic, &gAnalysis, &gReport, &gWaterfall, &gFinder, &gBle,
 };
-// ステータスバーの左に出す、画面を開くキー
-constexpr char kScreenKeys[kScreenCount] = {'1', '2', '3', '4', '5', '6', '7', 'f', 'b'};
 
 }  // namespace
 
@@ -85,6 +80,10 @@ void ScreenManager::handleInput() {
 }
 
 void ScreenManager::dispatch(const KeyEvent& ev) {
+  if (help_.isOpen()) {
+    dispatchHelp(ev);
+    return;
+  }
   switch (ev.action) {
     case KeyAction::None:
       return;
@@ -93,7 +92,7 @@ void ScreenManager::dispatch(const KeyEvent& ev) {
       return;
     case KeyAction::TogglePause: {
       if (current_ == kBleIndex) {
-        ble_.setPaused(!ble_.isPaused());
+        gBle.togglePause();
         return;
       }
       const bool paused = !collector_.isPaused();
@@ -113,6 +112,10 @@ void ScreenManager::dispatch(const KeyEvent& ev) {
     case KeyAction::Ble:
       switchTo(kBleIndex);
       return;
+    case KeyAction::Help:
+      help_.open(current_);
+      Serial.println("[UI] ヘルプを開く");
+      return;
     case KeyAction::Back:
       if (current_ >= kNumberKeyScreenCount) {
         switchTo(previous_);
@@ -123,6 +126,31 @@ void ScreenManager::dispatch(const KeyEvent& ev) {
     default:
       gScreens[current_]->onKey(ev.action);
       return;
+  }
+}
+
+// ヘルプを開いている間のキー。下の画面の設定は変えない（見えないところで変わらないように）
+void ScreenManager::dispatchHelp(const KeyEvent& ev) {
+  switch (ev.action) {
+    case KeyAction::Help:
+    case KeyAction::Back:
+      help_.close();
+      Serial.println("[UI] ヘルプを閉じる");
+      return;
+    case KeyAction::Up:
+    case KeyAction::Down:
+      help_.onKey(ev.action);
+      return;
+    case KeyAction::SwitchScreen:
+      help_.close();
+      switchTo(ev.screenIndex);
+      return;
+    case KeyAction::Ble:
+      help_.close();
+      switchTo(kBleIndex);
+      return;
+    default:
+      return;  // Enter、, /、Space、f は使わない
   }
 }
 
@@ -150,11 +178,12 @@ void ScreenManager::drawStatusBar() {
   canvas_.setTextDatum(middle_left);
   canvas_.setFont(theme::fontMono());
   canvas_.setTextColor(theme::kHighlight);
-  const char key[2] = {kScreenKeys[current_], '\0'};
+  const char key[2] = {help_.isOpen() ? 'h' : kScreenKeys[current_], '\0'};
   canvas_.drawString(key, 3, h / 2);
   canvas_.setFont(theme::fontJaSmall());
   canvas_.setTextColor(theme::kText);
-  canvas_.drawString(gScreens[current_]->name(), 12, h / 2);
+  const char* name = help_.isOpen() ? "ヘルプ" : gScreens[current_]->name();
+  canvas_.drawString(name, 12, h / 2);
 
   // 右：計測状態と電池残量（等幅）
   char right[16];
@@ -206,7 +235,9 @@ void ScreenManager::drawFrame() {
   store_.snapshot(snapshot_);
   canvas_.fillScreen(theme::kBackground);
   drawStatusBar();
+  // ヘルプを開いていても下の画面は描く（BLE の開始待ちや AP 探索の音は draw で進むため）
   gScreens[current_]->draw(canvas_, theme::kStatusBarHeight, snapshot_);
+  help_.draw(canvas_, theme::kStatusBarHeight, gScreens[current_]->name());
   canvas_.pushSprite(&display_, 0, 0);
 }
 

@@ -7,6 +7,7 @@
 #include "collect/ICollector.h"
 #include "core/key_map.h"
 #include "data/DataStore.h"
+#include "ui/HelpOverlay.h"
 #include "ui/Screen.h"
 
 namespace airscope {
@@ -26,6 +27,7 @@ class ScreenManager {
 
  private:
   void dispatch(const KeyEvent& ev);
+  void dispatchHelp(const KeyEvent& ev);
   void switchTo(uint8_t index);
   void drawStatusBar();
   void pollBattery();
@@ -38,6 +40,7 @@ class ScreenManager {
   Snapshot snapshot_;  // UI が読むのはこのコピーだけ
   uint8_t current_ = 0;
   uint8_t previous_ = 0;  // 数字キー以外の画面（AP 探索・BLE）から ` で戻る先
+  HelpOverlay help_;   // h キーの操作ヘルプ（今の画面の上に重ねる）
   KeyDebouncer keys_;  // 押された瞬間の検出（チャタリングを除く）
   int32_t batteryLevel_ = -1;  // 0〜100、取得できないときは負
   uint32_t lastBatteryPollMs_ = 0;

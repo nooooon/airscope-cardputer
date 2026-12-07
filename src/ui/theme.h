@@ -102,6 +102,11 @@ inline uint16_t colorForBleRssiBucket(size_t bucket) {
   return kCongested;
 }
 
+// 操作ヘルプ（h キー）
+constexpr int kHelpTitleHeight = 14;    // 見出しの行
+constexpr int kHelpRowHeight = 11;      // 操作の行（efontJA_10）
+constexpr int kHelpKeyWidth = 36;       // キーの列の幅
+
 // 警告の印（ステータスバーの「!」）
 constexpr uint16_t kWarning = kBusy;
 
