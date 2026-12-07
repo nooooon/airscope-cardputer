@@ -40,6 +40,11 @@ struct FrameHeader {
 // data はフレームの先頭（Frame Control から）、len は読めるバイト数。
 FrameHeader parseFrameHeader(const uint8_t* data, size_t len);
 
+// QoS なしのふつうのデータフレーム（サブタイプ Data = 0）か。11n の端末は WMM が必須なので QoS Data を使う
+inline bool isPlainData(const FrameHeader& header) {
+  return header.valid && header.type == FrameType::Data && header.subtype == 0;
+}
+
 // Duration を「予約時間」として数える制御フレーム（RTS・CTS・ACK・BlockAck）か
 bool isReservationFrame(const FrameHeader& header);
 

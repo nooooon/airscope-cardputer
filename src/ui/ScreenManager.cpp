@@ -6,8 +6,9 @@
 #include "ui/screens/ApListScreen.h"
 #include "ui/screens/OverlapScreen.h"
 #include "ui/screens/OverviewScreen.h"
-#include "ui/screens/PlaceholderScreen.h"
+#include "ui/screens/ReportScreen.h"
 #include "ui/screens/TrafficScreen.h"
+#include "ui/screens/WaterfallScreen.h"
 #include "ui/theme.h"
 
 namespace airscope {
@@ -20,8 +21,8 @@ OverlapScreen gOverlap;
 ApListScreen gApList;
 TrafficScreen gTraffic;
 AnalysisScreen gAnalysis;
-PlaceholderScreen gReport{"レポート", "P3で実装予定"};
-PlaceholderScreen gWaterfall{"ウォーターフォール", "P3で実装予定"};
+ReportScreen gReport;
+WaterfallScreen gWaterfall;
 
 // 数字キー 1〜7 に対応する画面
 Screen* const gScreens[kNumberKeyScreenCount] = {
@@ -139,7 +140,17 @@ void ScreenManager::drawStatusBar() {
     stateColor = theme::kBusy;
   }
   canvas_.setTextColor(stateColor);
-  canvas_.drawString(state, theme::kScreenWidth - 3 - 6 * 4 - 6, h / 2);
+  const int stateRight = theme::kScreenWidth - 3 - 6 * 4 - 6;
+  canvas_.drawString(state, stateRight, h / 2);
+
+  // 警告があれば計測状態の左に「!」（詳しくはレポート画面）
+  if (snapshot_.report.warnings != 0) {
+    const int x = stateRight - canvas_.textWidth(state) - 8;
+    canvas_.fillRect(x - 2, 1, 9, h - 2, theme::kWarning);
+    canvas_.setTextDatum(middle_center);
+    canvas_.setTextColor(theme::kBackground);
+    canvas_.drawString("!", x + 2, h / 2);
+  }
 }
 
 void ScreenManager::drawFrame() {

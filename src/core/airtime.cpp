@@ -27,6 +27,10 @@ bool is11bShort(uint8_t rate) { return rate >= 0x05 && rate <= 0x07; }
 
 }  // namespace
 
+bool is11bRate(const RxRate& r) {
+  return r.sigMode == kSigModeLegacy && is11b(r.rate) && kLegacyRateKbps[r.rate] != 0;
+}
+
 uint32_t phyRateKbps(const RxRate& r) {
   if (r.sigMode == kSigModeLegacy) {
     return r.rate < 16 ? kLegacyRateKbps[r.rate] : 0;

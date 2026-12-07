@@ -136,6 +136,7 @@ bool ScanCollector::scanOnce(uint16_t& found) {
   ++scanIndex_;
   mergeScan(table_, converted_, n, scanIndex_);
   computeChannelScores(table_, scores_);
+  computeReport(scores_, nullptr, table_, report_);  // スキャン方式は混雑スコアだけで判定
   return true;
 }
 
@@ -147,7 +148,8 @@ void ScanCollector::run() {
     }
     uint16_t found = 0;
     if (scanOnce(found)) {
-      store_->update(table_, scores_, scanIndex_, found, millis());
+      store_->update(table_, scores_, report_, scanIndex_, found, millis());
+      store_->pushWaterfall(report_);
       // SSID や BSSID はログに出さない
       Serial.printf("[SCAN] #%u APs=%u (今回 %u)\n", static_cast<unsigned>(scanIndex_),
                     static_cast<unsigned>(table_.count), static_cast<unsigned>(found));

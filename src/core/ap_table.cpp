@@ -39,6 +39,8 @@ int findReplaceable(const ApTable& table, uint32_t scanIndex) {
 
 }  // namespace
 
+int findAp(const ApTable& table, const uint8_t* bssid) { return findByBssid(table, bssid); }
+
 void expireAps(ApTable& table, uint32_t round) {
   uint8_t kept = 0;
   for (uint8_t i = 0; i < table.count; ++i) {
@@ -62,6 +64,7 @@ void upsertAp(ApTable& table, const ApInfo& ap, uint32_t round, bool updateRssi)
     if (!updateRssi) {
       entry.rssi = table.aps[existing].rssi;
     }
+    entry.traffic = table.aps[existing].traffic;
     table.aps[existing] = entry;
   } else if (table.count < params::kMaxAps) {
     table.aps[table.count++] = entry;

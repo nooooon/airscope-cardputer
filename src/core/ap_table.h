@@ -8,10 +8,14 @@
 
 namespace airscope {
 
+// BSSID が同じ AP の位置。無ければ -1
+int findAp(const ApTable& table, const uint8_t* bssid);
+
 // 並べ替えの結果を uint8_t のインデックスで返すため
 static_assert(params::kMaxAps <= 255, "kMaxAps は 255 以下にする");
 
 // 1 つの AP を表に入れる（BSSID が同じなら更新、無ければ追加）。round は今の周回（スキャン）の番号。
+// 更新するときは、通信の観測値（traffic）を前の値から引き継ぐ。
 // updateRssi が false のときは、既にある AP の RSSI を変えない
 // （隣の ch から漏れて聞こえたビーコンの弱い値で上書きしないため）。
 // 表が満杯のときは、今回見えていない AP のうち最も長く見えていないものと入れ替える。

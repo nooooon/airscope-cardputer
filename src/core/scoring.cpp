@@ -9,9 +9,12 @@ namespace {
 
 bool inRange(int ch) { return ch >= params::kMinChannel && ch <= params::kMaxChannel; }
 
-void addContribution(float* raw, int centerCh, float strength) {
+// AP 1 台分を足す。touched には、この AP が効いた ch に印を付ける
+void addContribution(float* raw, bool* touched, int centerCh, float strength) {
   for (int c = params::kMinChannel; c <= params::kMaxChannel; ++c) {
-    raw[c - params::kMinChannel] += overlapWeight(std::abs(c - centerCh)) * strength;
+    const float v = overlapWeight(std::abs(c - centerCh)) * strength;
+    raw[c - params::kMinChannel] += v;
+    if (v > 0.0f) touched[c - params::kMinChannel] = true;
   }
 }
 
@@ -23,8 +26,12 @@ float overlapWeight(int distance) {
   return params::kOverlapWeights[distance];
 }
 
-float rssiToLinear(int8_t rssi) {
-  return std::pow(10.0f, (static_cast<float>(rssi) + params::kRssiOffsetDb) / params::kRssiDivisor);
+float apStrength(int8_t rssi) {
+  const float t = (static_cast<float>(rssi) - params::kStrengthZeroDbm) /
+                  (params::kStrengthFullDbm - params::kStrengthZeroDbm);
+  if (t <= 0.0f) return 0.0f;
+  if (t >= 1.0f) return 1.0f;
+  return t;
 }
 
 int secondaryChannel(uint8_t primary, SecondChannel second) {
@@ -45,26 +52,26 @@ void computeChannelScores(const ApTable& table, ChannelScores& out) {
     ++apTotal;
     ++out.apCount[ap.channel - params::kMinChannel];
 
-    const float strength = rssiToLinear(ap.rssi);
-    addContribution(out.raw, ap.channel, strength);
+    const float strength = apStrength(ap.rssi);
+    bool touched[params::kChannelCount] = {};
+    addContribution(out.raw, touched, ap.channel, strength);
     if (ap.second != SecondChannel::None) {
-      addContribution(out.raw, secondaryChannel(ap.channel, ap.second), strength);
+      addContribution(out.raw, touched, secondaryChannel(ap.channel, ap.second), strength);
+    }
+    for (size_t c = 0; c < params::kChannelCount; ++c) {
+      if (touched[c] && out.overlapCount[c] < 255) ++out.overlapCount[c];
     }
   }
   if (apTotal == 0) return;
 
-  float maxRaw = 0.0f;
   int best = 0;
   for (size_t i = 0; i < params::kChannelCount; ++i) {
-    if (out.raw[i] > maxRaw) maxRaw = out.raw[i];
     if (out.raw[i] < out.raw[best]) best = static_cast<int>(i);
+    const float scaled = out.raw[i] / params::kScoreFullAps * static_cast<float>(params::kScoreMax);
+    out.score[i] = scaled >= params::kScoreMax ? params::kScoreMax
+                                                : static_cast<uint8_t>(std::lround(scaled));
   }
   out.recommended = static_cast<uint8_t>(best + params::kMinChannel);
-  if (maxRaw <= 0.0f) return;
-  for (size_t i = 0; i < params::kChannelCount; ++i) {
-    out.normalized[i] =
-        static_cast<uint8_t>(std::lround(out.raw[i] / maxRaw * static_cast<float>(params::kScoreMax)));
-  }
 }
 
 }  // namespace airscope

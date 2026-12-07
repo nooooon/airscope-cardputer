@@ -17,14 +17,16 @@ constexpr size_t kChannelCount = kMaxChannel - kMinChannel + 1;
 constexpr float kOverlapWeights[] = {1.0f, 0.75f, 0.5f, 0.25f};
 constexpr int kOverlapWeightCount = sizeof(kOverlapWeights) / sizeof(kOverlapWeights[0]);
 
-// RSSI を線形の強さに直す式 10^((RSSI + kRssiOffsetDb) / kRssiDivisor)
-constexpr float kRssiOffsetDb = 100.0f;
-constexpr float kRssiDivisor = 20.0f;
+// AP 1 台の強さ：kStrengthZeroDbm で 0、kStrengthFullDbm 以上で 1、その間は dB の直線
+constexpr float kStrengthZeroDbm = -90.0f;
+constexpr float kStrengthFullDbm = -50.0f;
+// 強い AP がこの台数分（強さの合計）で混雑スコア 100（頭打ち）
+constexpr float kScoreFullAps = 3.0f;
 
 // 40MHz 幅の AP のセカンダリ ch は primary から ±4ch
 constexpr int kSecondaryChannelOffset = 4;
 
-// 正規化したスコアの最大値
+// 混雑スコア・判定スコアの最大値
 constexpr uint8_t kScoreMax = 100;
 
 // AP テーブル
@@ -58,6 +60,50 @@ constexpr uint32_t kPreambleHtUs = 36;    // 11n（HT-mixed：L-STF/LTF/SIG + HT
 // 受信コールバックでリングバッファにコピーするフレーム先頭の長さ（バイト）
 constexpr size_t kBeaconCopyBytes = 384;  // IE を読むため長め
 constexpr size_t kFrameCopyBytes = 40;    // ヘッダーだけ
+
+// --- 色分けと理由の閾値（UI の色と総合判定の理由で同じ値を使う） ---
+// 混雑スコア・判定スコア：〜33 は空き、〜66 はやや混雑、それ以上は混雑
+constexpr uint8_t kScoreFreeMax = 33;
+constexpr uint8_t kScoreBusyMax = 66;
+// 利用率（%）：〜30 は空き、〜60 はやや混雑
+constexpr float kUtilFreeMaxPct = 30.0f;
+constexpr float kUtilBusyMaxPct = 60.0f;
+// 再送率（%）：〜10 は空き、〜25 はやや混雑
+constexpr float kRetryFreeMaxPct = 10.0f;
+constexpr float kRetryBusyMaxPct = 25.0f;
+// ノイズが全 ch の平均よりこれ以上高ければ「ノイズ高め」（dB）
+constexpr float kNoiseHighDiffDb = 5.0f;
+
+// --- 総合判定（P3、docs/spec.md「計測ロジック 6」） ---
+constexpr float kJudgeWeightScan = 0.4f;
+constexpr float kJudgeWeightUtil = 0.4f;
+constexpr float kJudgeWeightRetry = 0.2f;
+// 判定スコアの差がこれ以内なら 1・6・11 を優先する
+constexpr uint8_t kPreferredChannels[] = {1, 6, 11};
+constexpr size_t kPreferredChannelCount = sizeof(kPreferredChannels) / sizeof(kPreferredChannels[0]);
+constexpr uint8_t kPreferMarginScore = 10;
+// 判定スコアがこれ以上の ch を「避ける ch」として高い順に最大 kMaxAvoidChannels 個出す
+constexpr uint8_t kAvoidMinScore = 50;
+constexpr size_t kMaxAvoidChannels = 3;
+// 混雑スコアがこれ以上なら理由に「強い AP が多い」
+constexpr uint8_t kReasonScanScore = 50;
+
+// --- 警告（P3、docs/spec.md「計測ロジック 7」） ---
+// 11b のレートで端末から AP へ送られたデータが、直近の周回でこれ以上あれば「11b 端末あり」
+constexpr uint32_t kLegacy11bMinFrames = 3;
+// ビーコンの送信時間が滞在時間のこの割合（%）以上なら「ビーコン過多」
+constexpr float kBeaconHeavyPct = 10.0f;
+
+// --- AP 詳細（P3、docs/spec.md「計測ロジック 8」） ---
+// 端末の表（MAC は RAM 上の重複判定だけに使う）
+constexpr size_t kMaxStations = 128;
+// この周回数続けて見えなかった端末を表から消す
+constexpr uint32_t kStationExpireRounds = 3;
+// AP ごとの通信量の指数移動平均の係数（kAverageRounds 周相当：2 / (5 + 1)）
+constexpr float kApTrafficAlpha = 2.0f / (static_cast<float>(kAverageRounds) + 1.0f);
+
+// --- ウォーターフォール（P3） ---
+constexpr size_t kWaterfallRows = 100;  // 1 行 = 1 周
 
 }  // namespace params
 }  // namespace airscope

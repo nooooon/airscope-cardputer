@@ -14,6 +14,16 @@ static FrameHeader dataHeader(bool retry) {
   return h;
 }
 
+static RxFrameInfo info(uint32_t len, uint32_t airtime, int8_t noise, uint32_t t, bool is11b = false) {
+  RxFrameInfo i;
+  i.lengthBytes = len;
+  i.airtimeUs = airtime;
+  i.noiseFloor = noise;
+  i.rxTimeUs = t;
+  i.is11bRate = is11b;
+  return i;
+}
+
 static FrameHeader ctrlHeader(uint8_t sub, uint16_t durationUs) {
   FrameHeader h;
   h.valid = true;
@@ -26,10 +36,10 @@ static FrameHeader ctrlHeader(uint8_t sub, uint16_t durationUs) {
 
 static void test_add_frame() {
   DwellAccum acc;
-  addFrame(acc, dataHeader(false), 100, 50, -95, 1000);
-  addFrame(acc, dataHeader(true), 200, 70, -93, 2000);
-  addFrame(acc, ctrlHeader(subtype::kCts, 300), 14, 39, 0, 3000);  // ノイズ 0 は数えない
-  addFrame(acc, FrameHeader{}, 10, 0, -94, 4000);                  // ヘッダー不正でもフレームは数える
+  addFrame(acc, dataHeader(false), info(100, 50, -95, 1000));
+  addFrame(acc, dataHeader(true), info(200, 70, -93, 2000));
+  addFrame(acc, ctrlHeader(subtype::kCts, 300), info(14, 39, 0, 3000));  // ノイズ 0 は数えない
+  addFrame(acc, FrameHeader{}, info(10, 0, -94, 4000));                  // ヘッダー不正でもフレームは数える
   TEST_ASSERT_EQUAL_UINT32(4, acc.frames);
   TEST_ASSERT_EQUAL_UINT32(324, acc.bytes);
   TEST_ASSERT_EQUAL_UINT64(159, acc.airtimeUs);
@@ -123,19 +133,19 @@ static void test_channel_bss_load() {
 static void test_reservation_overlap_counted_once() {
   DwellAccum acc;
   // RTS：時刻 1000 に受信、送信 50µs、Duration 300 → 予約 1050〜1350
-  addFrame(acc, ctrlHeader(subtype::kRts, 300), 20, 50, 0, 1000);
+  addFrame(acc, ctrlHeader(subtype::kRts, 300), info(20, 50, 0, 1000));
   TEST_ASSERT_EQUAL_UINT64(300, acc.reservedUs);
   // CTS：時刻 1060、送信 40µs、Duration 250 → 1100〜1350（全部 RTS の予約の中）
-  addFrame(acc, ctrlHeader(subtype::kCts, 250), 14, 40, 0, 1060);
+  addFrame(acc, ctrlHeader(subtype::kCts, 250), info(14, 40, 0, 1060));
   TEST_ASSERT_EQUAL_UINT64(300, acc.reservedUs);
   // BlockAck：時刻 1300、送信 30µs、Duration 200 → 1330〜1530（1350 より後の 180µs だけ増える）
-  addFrame(acc, ctrlHeader(subtype::kBlockAck, 200), 32, 30, 0, 1300);
+  addFrame(acc, ctrlHeader(subtype::kBlockAck, 200), info(32, 30, 0, 1300));
   TEST_ASSERT_EQUAL_UINT64(480, acc.reservedUs);
   // 離れた CTS-to-self：時刻 5000、送信 40µs、Duration 100 → そのまま 100µs 増える
-  addFrame(acc, ctrlHeader(subtype::kCts, 100), 14, 40, 0, 5000);
+  addFrame(acc, ctrlHeader(subtype::kCts, 100), info(14, 40, 0, 5000));
   TEST_ASSERT_EQUAL_UINT64(580, acc.reservedUs);
   // Duration 0 の ACK は何も足さない
-  addFrame(acc, ctrlHeader(subtype::kAck, 0), 14, 40, 0, 6000);
+  addFrame(acc, ctrlHeader(subtype::kAck, 0), info(14, 40, 0, 6000));
   TEST_ASSERT_EQUAL_UINT64(580, acc.reservedUs);
 }
 
@@ -143,9 +153,45 @@ static void test_reservation_overlap_counted_once() {
 static void test_reservation_across_timer_wrap() {
   DwellAccum acc;
   const uint32_t t = 0xFFFFFF00u;  // 一周の 256µs 前
-  addFrame(acc, ctrlHeader(subtype::kRts, 300), 20, 0, 0, t);     // t〜t+300（一周をまたぐ）
-  addFrame(acc, ctrlHeader(subtype::kCts, 400), 14, 0, 0, t + 100);  // t+100〜t+500
+  addFrame(acc, ctrlHeader(subtype::kRts, 300), info(20, 0, 0, t));     // t〜t+300（一周をまたぐ）
+  addFrame(acc, ctrlHeader(subtype::kCts, 400), info(14, 0, 0, t + 100));  // t+100〜t+500
   TEST_ASSERT_EQUAL_UINT64(500, acc.reservedUs);
+}
+
+// ビーコンの送信時間と、11b のレートで端末から AP へ送られたデータ
+static void test_beacon_airtime_and_legacy_11b() {
+  DwellAccum acc;
+  FrameHeader beacon;
+  beacon.valid = true;
+  beacon.type = FrameType::Management;
+  beacon.subtype = subtype::kBeacon;
+  addFrame(acc, beacon, info(200, 100, 0, 0, true));  // ビーコンは 1Mbps でも 11b 端末ではない
+  FrameHeader up = dataHeader(false);
+  up.toDs = true;
+  addFrame(acc, up, info(100, 50, 0, 0, true));    // 端末 → AP、QoS なしの Data、11b：数える
+  addFrame(acc, up, info(100, 20, 0, 0, false));   // 端末 → AP、11g：数えない
+  FrameHeader upNull = up;
+  upNull.subtype = 4;                               // Null（省電力の通知）
+  addFrame(acc, upNull, info(28, 300, 0, 0, true));  // 11b でも数えない
+  FrameHeader upQos = up;
+  upQos.subtype = 8;                                // QoS Data（11n の端末の EAPOL・DHCP など）
+  addFrame(acc, upQos, info(130, 1100, 0, 0, true));  // 11b でも数えない
+  FrameHeader upRetry = up;
+  upRetry.retry = true;                             // 再送でレートを落とした
+  addFrame(acc, upRetry, info(100, 900, 0, 0, true));  // 11b でも数えない
+  FrameHeader down = dataHeader(false);
+  down.fromDs = true;
+  addFrame(acc, down, info(100, 50, 0, 0, true));  // AP → 端末：数えない
+  TEST_ASSERT_EQUAL_UINT64(100, acc.beaconAirtimeUs);
+  TEST_ASSERT_EQUAL_UINT32(1, acc.legacy11bFrames);
+
+  acc.dwellUs = 1000;
+  ChannelHistory hist;
+  hist.push(acc);
+  hist.push(acc);
+  const ChannelMetrics m = computeMetrics(hist);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 10.0f, m.beaconAirtimePct);
+  TEST_ASSERT_EQUAL_UINT32(2, m.legacy11bFrames);  // 2 周の合計
 }
 
 static void test_mean_noise() {
@@ -168,6 +214,7 @@ static void test_mean_noise() {
 void runStatsTests() {
   RUN_TEST(test_reservation_overlap_counted_once);
   RUN_TEST(test_reservation_across_timer_wrap);
+  RUN_TEST(test_beacon_airtime_and_legacy_11b);
   RUN_TEST(test_mean_noise);
   RUN_TEST(test_add_frame);
   RUN_TEST(test_metrics_from_history);
