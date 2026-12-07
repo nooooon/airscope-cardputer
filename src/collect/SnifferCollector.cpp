@@ -140,20 +140,25 @@ bool SnifferCollector::handleSuspend() {
   if (suspendWanted_.load()) {
     if (!radioOff_.load()) {
       if (promiscuousOn_) setPromiscuous(false);
-      const esp_err_t err = esp_wifi_stop();
+      // メモリを BLE に回すため、止めるだけでなくドライバーも解放する
+      esp_err_t err = esp_wifi_stop();
+      if (err == ESP_OK) err = esp_wifi_deinit();
       if (err != ESP_OK) Serial.printf("[%s] Wi-Fi の停止に失敗: %d\n", kTag, err);
-      Serial.printf("[%s] BLE のために Wi-Fi を停止\n", kTag);
+      Serial.printf("[%s] BLE のために Wi-Fi を停止（空きヒープ %u）\n", kTag,
+                    static_cast<unsigned>(ESP.getFreeHeap()));
       radioOff_.store(true);
     }
     return true;
   }
   if (radioOff_.load()) {
-    const esp_err_t err = esp_wifi_start();
-    if (err != ESP_OK) {
-      Serial.printf("[%s] Wi-Fi の再開に失敗: %d\n", kTag, err);
+    // ドライバーを初期化し直し、国設定と受信の設定もやり直す
+    if (!initWifiStation(kTag) || !configurePromiscuous()) {
+      Serial.printf("[%s] Wi-Fi の再開に失敗（再試行します）\n", kTag);
+      esp_wifi_stop();
+      esp_wifi_deinit();
+      vTaskDelay(pdMS_TO_TICKS(kRetryMs));
       return true;  // 次の周期でやり直す
     }
-    configurePromiscuous();
     radioOff_.store(false);
     Serial.printf("[%s] Wi-Fi を再開\n", kTag);
   }

@@ -18,6 +18,7 @@ constexpr BaseType_t kCollectCore = 0;
 constexpr uint32_t kPausePollMs = 100;
 constexpr uint32_t kSuspendWaitMs = 3000;  // BLE に譲るとき、Wi-Fi が止まるのを待つ上限
 constexpr uint32_t kSuspendPollMs = 10;
+constexpr uint32_t kRetryMs = 1000;  // Wi-Fi の再開に失敗したときの再試行間隔
 // スキャン完了を待つ上限（全 ch の滞在時間＋余裕）
 constexpr uint32_t kScanTimeoutMs = params::kScanPassiveMsPerChannel * params::kChannelCount + 3000;
 
@@ -156,7 +157,9 @@ bool ScanCollector::suspendRadio() {
 bool ScanCollector::handleSuspend() {
   if (suspendWanted_.load()) {
     if (!radioOff_.load()) {
-      const esp_err_t err = esp_wifi_stop();
+      // メモリを BLE に回すため、止めるだけでなくドライバーも解放する
+      esp_err_t err = esp_wifi_stop();
+      if (err == ESP_OK) err = esp_wifi_deinit();
       if (err != ESP_OK) Serial.printf("[SCAN] Wi-Fi の停止に失敗: %d\n", err);
       Serial.println("[SCAN] BLE のために Wi-Fi を停止");
       radioOff_.store(true);
@@ -164,9 +167,12 @@ bool ScanCollector::handleSuspend() {
     return true;
   }
   if (radioOff_.load()) {
-    const esp_err_t err = esp_wifi_start();
-    if (err != ESP_OK) {
-      Serial.printf("[SCAN] Wi-Fi の再開に失敗: %d\n", err);
+    // ドライバーを初期化し直す（スキャン完了イベントの登録はイベントループ側にあるので残っている）
+    if (!initWifiStation("SCAN")) {
+      Serial.println("[SCAN] Wi-Fi の再開に失敗（再試行します）");
+      esp_wifi_stop();
+      esp_wifi_deinit();
+      vTaskDelay(pdMS_TO_TICKS(kRetryMs));
       return true;
     }
     radioOff_.store(false);
