@@ -40,6 +40,11 @@ struct FrameHeader {
 // data はフレームの先頭（Frame Control から）、len は読めるバイト数。
 FrameHeader parseFrameHeader(const uint8_t* data, size_t len);
 
+// 中身の無いデータフレーム（Null、QoS Null など。サブタイプの bit2）か
+inline bool isNullData(const FrameHeader& header) {
+  return header.valid && header.type == FrameType::Data && (header.subtype & 0x04) != 0;
+}
+
 // Duration を「予約時間」として数える制御フレーム（RTS・CTS・ACK・BlockAck）か
 bool isReservationFrame(const FrameHeader& header);
 

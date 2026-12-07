@@ -31,7 +31,7 @@ struct DwellAccum {
   uint32_t noiseCount = 0;
   uint32_t dwellUs = 0;        // 実際の滞在時間
   uint64_t beaconAirtimeUs = 0;   // ビーコンの推定送信時間の合計
-  uint32_t legacy11bFrames = 0;   // 11b のレートで端末から AP へ送られたデータ（ToDS）の数
+  uint32_t legacy11bFrames = 0;   // 11b のレートで端末から AP へ送られたデータ（ToDS、Null を除く）の数
   // 予約（NAV）の重なりを数えないための作業用。予約が入っている最後の時刻（受信時刻の時計、µs）
   bool hasNav = false;
   uint32_t navEndUs = 0;

@@ -170,6 +170,9 @@ static void test_beacon_airtime_and_legacy_11b() {
   up.toDs = true;
   addFrame(acc, up, info(100, 50, 0, 0, true));    // 端末 → AP、11b：数える
   addFrame(acc, up, info(100, 20, 0, 0, false));   // 端末 → AP、11g：数えない
+  FrameHeader upNull = up;
+  upNull.subtype = 4;                               // Null（省電力の通知）
+  addFrame(acc, upNull, info(28, 300, 0, 0, true));  // 11b でも数えない
   FrameHeader down = dataHeader(false);
   down.fromDs = true;
   addFrame(acc, down, info(100, 50, 0, 0, true));  // AP → 端末：数えない
