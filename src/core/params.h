@@ -105,5 +105,28 @@ constexpr float kApTrafficAlpha = 2.0f / (static_cast<float>(kAverageRounds) + 1
 // --- ウォーターフォール（P3） ---
 constexpr size_t kWaterfallRows = 100;  // 1 行 = 1 周
 
+// --- AP 探索（P4、docs/spec.md「計測ロジック 10」） ---
+constexpr float kFinderRssiAlpha = 0.3f;    // RSSI の指数移動平均の係数
+constexpr uint32_t kFinderLostMs = 3000;    // この間ビーコンが無ければ「見失った」
+constexpr float kFinderWeakDbm = -90.0f;    // 低い音・遅い間隔になる RSSI
+constexpr float kFinderStrongDbm = -30.0f;  // 高い音・速い間隔になる RSSI
+constexpr uint32_t kFinderToneLowHz = 400;
+constexpr uint32_t kFinderToneHighHz = 2000;
+constexpr uint32_t kFinderIntervalSlowMs = 1000;
+constexpr uint32_t kFinderIntervalFastMs = 100;
+constexpr uint32_t kFinderToneMs = 50;      // 1 回の音の長さ
+constexpr uint8_t kFinderVolumeSteps = 5;   // 音量 0（消音）〜5
+constexpr uint8_t kFinderDefaultVolume = 3;
+
+// --- BLE（P4、docs/spec.md「計測ロジック 11」） ---
+constexpr size_t kBleMaxDevices = 128;
+constexpr uint32_t kBleExpireMs = 30000;   // この間見えなかった機器を表から消す
+constexpr size_t kBleAdvMaxBytes = 31;     // 広告データの最大長（レガシー広告）
+constexpr uint32_t kBleRateWindowMs = 1000;  // 広告の頻度を数える区間
+constexpr float kBleRateAlpha = 0.3f;      // 広告/s の指数移動平均の係数
+// RSSI の分布の区切り（dBm）：-50 以上、-60 以上、…、-90 未満の 6 区分
+constexpr int8_t kBleRssiEdges[] = {-50, -60, -70, -80, -90};
+constexpr size_t kBleRssiBucketCount = sizeof(kBleRssiEdges) / sizeof(kBleRssiEdges[0]) + 1;
+
 }  // namespace params
 }  // namespace airscope

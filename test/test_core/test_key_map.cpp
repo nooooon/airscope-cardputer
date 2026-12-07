@@ -31,9 +31,19 @@ static void test_back_and_pause() {
   TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::TogglePause), static_cast<int>(mapKey(' ').action));
 }
 
+static void test_finder_and_ble() {
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::Finder), static_cast<int>(mapKey('f').action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::Ble), static_cast<int>(mapKey('b').action));
+  // 大文字（Shift）は割り当てない
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::None), static_cast<int>(mapKey('F').action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::None), static_cast<int>(mapKey('B').action));
+  TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::Finder),
+                    static_cast<int>(airscope::mapKeyPress('f', 0, false).action));
+}
+
 static void test_other_keys_are_none() {
-  // P4 のキー（b, s, f）はまだ割り当てない
-  const char keys[] = {'a', 'b', 's', 'f', 'Q', '\n', '\0', '-'};
+  // s（SD ログ）は外したので割り当てない
+  const char keys[] = {'a', 's', 'Q', '\n', '\0', '-'};
   for (char c : keys) {
     TEST_ASSERT_EQUAL(static_cast<int>(KeyAction::None), static_cast<int>(mapKey(c).action));
   }
@@ -140,5 +150,6 @@ void runKeyMapTests() {
   RUN_TEST(test_unassigned_number_keys);
   RUN_TEST(test_cursor_keys);
   RUN_TEST(test_back_and_pause);
+  RUN_TEST(test_finder_and_ble);
   RUN_TEST(test_other_keys_are_none);
 }
